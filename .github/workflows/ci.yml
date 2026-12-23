@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: meeting_coach
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d meeting_coach"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/meeting_coach
+      RUN_PG_CONTRACT: "1"
+      TELEMETRY_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Install Python dependencies
+        run: uv sync --all-packages --frozen
+      - name: Apply migrations
+        run: bash tools/db.sh migrate
+      - name: Backend, agent and Postgres contract tests
+        run: bash tools/uv.sh run --all-packages pytest --confcutdir=. --rootdir=. apps/api/tests apps/agent/tests packages/py/db/tests -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Install dependencies
+        run: |
+          uv sync --all-packages --frozen
+          bun install --frozen-lockfile
+          bash tools/gen-types.sh
+      - name: Typecheck, lint and build
+        run: bun run check
+      - name: Frontend tests
+        run: bunx nx run web:test
+      - name: JavaScript dependency audit
+        run: bun audit --audit-level=high
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
+        with:
+          scan-args: |
+            --recursive
+            ./

@@ -24,9 +24,11 @@ import agent as package
 #   fields["environment"] = agents.MistralSandbox(access="full")
 #   agent = agents.Agent(..., **fields)
 fields = assemble(package)
-fields["connectors"] = [
-    agents.connector("tavily", run_as="deployment", credentials_name="tavily-shared"),
-]
+if agent_env.tavily_credentials_name:
+    fields["connectors"] = [
+        *(fields.get("connectors") or []),
+        agents.connector("tavily", run_as="deployment", credentials_name=agent_env.tavily_credentials_name),
+    ]
 agent = agents.Agent(
     model=agent_env.agent_model,
     name=agent_env.agent_name,

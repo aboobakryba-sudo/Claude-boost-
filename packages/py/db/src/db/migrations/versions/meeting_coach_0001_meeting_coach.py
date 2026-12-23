@@ -12,7 +12,7 @@ from alembic import op
 
 revision: str = "meeting_coach_0001"
 down_revision: str | Sequence[str] | None = None
-branch_labels: str | Sequence[str] | None = None
+branch_labels: str | Sequence[str] | None = "meeting_coach"
 depends_on: str | Sequence[str] | None = None
 
 

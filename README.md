@@ -14,10 +14,12 @@ Application Mistral Apps pour enregistrer une réunion en présentiel, transcrir
 ## Prérequis
 
 - Docker pour Postgres en développement local.
-- `MISTRAL_API_KEY` pour la transcription temps réel.
-- Un connecteur Tavily avec une connexion workspace nommée `tavily-shared`.
-- Paiement à l’usage ou offre Enterprise pour le déploiement managed.
+- `MISTRAL_API_KEY` pour la transcription temps réel et le coaching par l’agent.
+- Tavily est optionnel : définir `TAVILY_CREDENTIALS_NAME=tavily-shared` pour l’activer, ou le laisser vide.
+- Paiement à l’usage ou offre Enterprise pour le déploiement managed Mistral.
 - Consentement des participants avant enregistrement ; définir une durée de rétention de l’audio.
+
+Voir [DEPLOY.md](DEPLOY.md) pour une alternative gratuite avec Render et Neon.
 
 ## Développement
 
@@ -35,3 +37,7 @@ bash tools/uv.sh run --all-packages pytest apps/agent/tests
 ```
 
 Le déploiement se fait depuis un commit poussé sur GitHub avec `mistral deploy`.
+
+## CI
+
+Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute les tests backend et frontend, les migrations et contrats Postgres, les vérifications de types, de lint et de build, ainsi que les audits de dépendances JavaScript et OSV.
