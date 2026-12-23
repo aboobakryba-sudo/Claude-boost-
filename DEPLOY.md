@@ -16,9 +16,9 @@
    - `CORS_ORIGIN` : URL du service frontend.
    - `APP_NAME=Meeting Coach`.
 3. Créer un second service Render **web** pour le frontend avec `deploy/docker/Dockerfile.web`.
-   - `VITE_API_URL` : URL publique du service API.
-   - `APP_NAME=Meeting Coach`.
-4. Les migrations Alembic sont exécutées au démarrage de l’API ; on peut aussi les lancer avec `bash tools/db.sh migrate`.
+   - Variables de build `VITE_API_URL` : URL publique du service API.
+   - Variable de build `APP_NAME=Meeting Coach`.
+4. Le CMD de l’API ne lance pas les migrations : exécuter une fois `bash tools/db.sh migrate` avec `DATABASE_URL`, ou adapter la commande de démarrage du service pour lancer `python -m cli pre-start` avant Uvicorn.
 
 ## Autres options
 
