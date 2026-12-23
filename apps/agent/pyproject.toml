@@ -1,0 +1,54 @@
+# The app's agent: an Agents SDK project the SDK's CLI loads from `[tool.mistralai.agents]` below,
+# served locally by `agents serve` (`mistral dev`) and in production by `agents run-worker` (the agent
+# image) or as a managed agent (`mistral agents deploy`). It is a member of the app's uv workspace, so
+# the contributions other capabilities vendor into `src/agent/` import the app's packages (`env`,
+# capability toolkits) the same way the worker does.
+[project]
+name = "agent"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    # Exact-pinned in lockstep with the `agents` capability's package. `bashkit` is the files-only
+    # sandbox the skills run in (see `src/agent/main.py`). `mistralai-agents` is public on PyPI,
+    # so it resolves from the default index with no `[tool.uv.sources]` binding.
+    "mistralai-agents[bashkit]==1.2.1",
+    # `env` provides the typed settings: the agent's model and the settings the assembled tools read.
+    "env",
+    "pydantic>=2.14.1",
+    "mistralai>=3.6.0",
+]
+
+[dependency-groups]
+# pytest + ty so the agent's own tests (`tests/`) and `agent:typecheck` run even when no optional
+# capability brings its own test tooling; pytest-asyncio for the async tests that capabilities vendor
+# there, which mark themselves (`asyncio_mode = auto` is set only when a capability provides it).
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ty>=0.0.86",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "agent"
+
+[tool.uv.sources]
+env = { workspace = true }
+
+# The SDK's CLI (`agents info|chat|serve|run-worker|deploy`, and `mistral agents ...`) loads the agent
+# from this entrypoint (module:attr). It resolves through the installed `agent` package, so the CLI,
+# the agent image and the worker's evals import the same module.
+[tool.mistralai.agents]
+entrypoint = "agent.main:agent"
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+# Other capabilities vendor their contribution packages into `src/agent/`; each is
+# covered by its own capability's tests, not by this check. Excluded here so the agent's own check
+# never depends on an optional capability's toolkit being importable in this environment.
+exclude = ['src/agent/tools/', 'src/agent/connectors/', 'src/agent/hooks/', 'src/agent/mcps/', 'src/agent/subagents/', 'src/agent/chat/']

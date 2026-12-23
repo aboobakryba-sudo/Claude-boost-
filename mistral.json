@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "kind": "app",
+  "name": "github__aboobakryba-sudo__Claude-boost-",
+  "deployment": {
+    "organizationId": "be46539e-98c3-4923-9078-83354717dda9",
+    "workspaceId": "ff3a7e82-507e-4dda-98cd-185134b4166c"
+  },
+  "modules": [
+    {
+      "type": "app",
+      "name": "agent",
+      "path": "apps/agent",
+      "routes": [],
+      "port": null,
+      "serve": "worker",
+      "runtime": "python",
+      "build": {
+        "context": ".",
+        "dockerfile": "deploy/docker/Dockerfile.agent"
+      },
+      "platform": "agents",
+      "dev": {
+        "startCommand": "[ -z \"${DEPLOYMENT_NAME:-}\" ] || export WORKFLOWS_DEPLOYMENT_NAME=\"${WORKFLOWS_DEPLOYMENT_NAME:-$DEPLOYMENT_NAME}\" DEPLOYMENT_NAME=\"${DEPLOYMENT_NAME}-agent\"; bash ../../tools/uv.sh run --all-packages agents serve . --name \"$AGENT_NAME\""
+      }
+    },
+    {
+      "type": "app",
+      "name": "api",
+      "path": "apps/api",
+      "routes": [
+        {
+          "path": "/api"
+        }
+      ],
+      "port": 3000,
+      "serve": "server",
+      "runtime": "python",
+      "build": {
+        "context": ".",
+        "dockerfile": "deploy/docker/Dockerfile.api",
+        "target": "api"
+      },
+      "dev": {
+        "startCommand": "bash ../../tools/uv.sh run --all-packages python -m api.dev",
+        "preStartCommands": [
+          "bash ../../tools/uv.sh run --all-packages python -m cli pre-start"
+        ]
+      },
+      "deploy": {
+        "startCommand": "uv run --frozen --no-dev --no-sync uvicorn api.main:app --host \"$HOST\" --port \"$PORT\" --proxy-headers --timeout-graceful-shutdown 20",
+        "preStartCommands": [
+          "uv run --frozen --no-dev --no-sync python -m cli pre-start"
+        ]
+      }
+    },
+    {
+      "type": "app",
+      "name": "web",
+      "path": "apps/web",
+      "routes": [
+        {
+          "path": "/"
+        }
+      ],
+      "port": 3001,
+      "serve": "static",
+      "runtime": "node",
+      "build": {
+        "context": ".",
+        "dockerfile": "deploy/docker/Dockerfile.web",
+        "target": "runtime"
+      },
+      "dev": {
+        "startCommand": "bun run dev"
+      },
+      "deploy": {
+        "startCommand": "node .output/server/index.mjs"
+      }
+    },
+    {
+      "type": "managed",
+      "name": "postgres",
+      "engine": "postgres"
+    }
+  ]
+}
