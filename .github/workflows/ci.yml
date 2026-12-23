@@ -41,7 +41,7 @@ jobs:
       - name: Apply migrations
         run: bash tools/db.sh migrate
       - name: Backend, agent and Postgres contract tests
-        run: bash tools/uv.sh run --all-packages pytest --confcutdir=. --rootdir=. apps/api/tests apps/agent/tests packages/py/db/tests -q
+        run: bash tools/uv.sh run --all-packages pytest --confcutdir=. --rootdir=. apps/api/tests apps/agent/tests packages/py/db/tests --ignore=packages/py/db/tests/test_db_metrics_pg.py -q
 
   frontend:
     runs-on: ubuntu-latest

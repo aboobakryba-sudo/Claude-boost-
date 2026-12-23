@@ -29,6 +29,7 @@
   "//overrides-minimatch": "`minimatch` is held at 11.0.10, past GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (moderate, fixed in 11.0.8): `nx` 24.0.x pins 10.2.5 exactly, so only an override reaches it. `nx` 24.1 itself moved to 11.0.8, so its use of the API holds on 11. Inert when nothing depends on minimatch. Drop this pin once the app's `nx` requires 11.0.8 or later.",
   "overrides": {
     "minimatch": "11.0.10",
+    "semver": "7.8.6",
     "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-router-devtools": "1.167.5",
