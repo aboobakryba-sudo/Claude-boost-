@@ -5,6 +5,48 @@ export type ClientOptions = {
 };
 
 /**
+ * ChatMessageResponse
+ */
+export type ChatMessageResponse = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Role
+     */
+    role: string;
+};
+
+/**
+ * ChatRequest
+ */
+export type ChatRequest = {
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * ChatResponse
+ */
+export type ChatResponse = {
+    /**
+     * Content
+     */
+    content: string;
+};
+
+/**
  * DependencyStatus
  */
 export type DependencyStatus = {
@@ -16,6 +58,16 @@ export type DependencyStatus = {
      * Reachable
      */
     reachable?: boolean | null;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
 };
 
 /**
@@ -38,6 +90,90 @@ export type HealthResponse = {
     status: 'ok' | 'degraded';
 };
 
+/**
+ * MeetingCreate
+ */
+export type MeetingCreate = {
+    /**
+     * Title
+     */
+    title?: string;
+};
+
+/**
+ * MeetingResponse
+ */
+export type MeetingResponse = {
+    /**
+     * Action Items
+     */
+    action_items?: Array<string>;
+    /**
+     * Audio Available
+     */
+    audio_available?: boolean;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Ended At
+     */
+    ended_at?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Messages
+     */
+    messages?: Array<ChatMessageResponse>;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Summary
+     */
+    summary?: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Transcript
+     */
+    transcript: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+};
+
 export type HealthData = {
     body?: never;
     path?: never;
@@ -53,3 +189,194 @@ export type HealthResponses = {
 };
 
 export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type GetApiV1MeetingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meetings';
+};
+
+export type GetApiV1MeetingsResponses = {
+    /**
+     * Response Get Api V1 Meetings
+     *
+     * Successful Response
+     */
+    200: Array<MeetingResponse>;
+};
+
+export type GetApiV1MeetingsResponse = GetApiV1MeetingsResponses[keyof GetApiV1MeetingsResponses];
+
+export type PostApiV1MeetingsData = {
+    body: MeetingCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meetings';
+};
+
+export type PostApiV1MeetingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsError = PostApiV1MeetingsErrors[keyof PostApiV1MeetingsErrors];
+
+export type PostApiV1MeetingsResponses = {
+    /**
+     * Successful Response
+     */
+    201: MeetingResponse;
+};
+
+export type PostApiV1MeetingsResponse = PostApiV1MeetingsResponses[keyof PostApiV1MeetingsResponses];
+
+export type GetApiV1MeetingsMeetingIdData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}';
+};
+
+export type GetApiV1MeetingsMeetingIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetApiV1MeetingsMeetingIdError = GetApiV1MeetingsMeetingIdErrors[keyof GetApiV1MeetingsMeetingIdErrors];
+
+export type GetApiV1MeetingsMeetingIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeetingResponse;
+};
+
+export type GetApiV1MeetingsMeetingIdResponse = GetApiV1MeetingsMeetingIdResponses[keyof GetApiV1MeetingsMeetingIdResponses];
+
+export type GetApiV1MeetingsMeetingIdAudioData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/audio';
+};
+
+export type GetApiV1MeetingsMeetingIdAudioErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetApiV1MeetingsMeetingIdAudioError = GetApiV1MeetingsMeetingIdAudioErrors[keyof GetApiV1MeetingsMeetingIdAudioErrors];
+
+export type GetApiV1MeetingsMeetingIdAudioResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type PostApiV1MeetingsMeetingIdAudioData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/audio';
+};
+
+export type PostApiV1MeetingsMeetingIdAudioErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsMeetingIdAudioError = PostApiV1MeetingsMeetingIdAudioErrors[keyof PostApiV1MeetingsMeetingIdAudioErrors];
+
+export type PostApiV1MeetingsMeetingIdAudioResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeetingResponse;
+};
+
+export type PostApiV1MeetingsMeetingIdAudioResponse = PostApiV1MeetingsMeetingIdAudioResponses[keyof PostApiV1MeetingsMeetingIdAudioResponses];
+
+export type PostApiV1MeetingsMeetingIdChatData = {
+    body: ChatRequest;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/chat';
+};
+
+export type PostApiV1MeetingsMeetingIdChatErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsMeetingIdChatError = PostApiV1MeetingsMeetingIdChatErrors[keyof PostApiV1MeetingsMeetingIdChatErrors];
+
+export type PostApiV1MeetingsMeetingIdChatResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatResponse;
+};
+
+export type PostApiV1MeetingsMeetingIdChatResponse = PostApiV1MeetingsMeetingIdChatResponses[keyof PostApiV1MeetingsMeetingIdChatResponses];
+
+export type PostApiV1MeetingsMeetingIdEndData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/end';
+};
+
+export type PostApiV1MeetingsMeetingIdEndErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsMeetingIdEndError = PostApiV1MeetingsMeetingIdEndErrors[keyof PostApiV1MeetingsMeetingIdEndErrors];
+
+export type PostApiV1MeetingsMeetingIdEndResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeetingResponse;
+};
+
+export type PostApiV1MeetingsMeetingIdEndResponse = PostApiV1MeetingsMeetingIdEndResponses[keyof PostApiV1MeetingsMeetingIdEndResponses];

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthData, HealthResponses } from './types.gen';
+import type { GetApiV1MeetingsData, GetApiV1MeetingsMeetingIdAudioData, GetApiV1MeetingsMeetingIdAudioErrors, GetApiV1MeetingsMeetingIdAudioResponses, GetApiV1MeetingsMeetingIdData, GetApiV1MeetingsMeetingIdErrors, GetApiV1MeetingsMeetingIdResponses, GetApiV1MeetingsResponses, HealthData, HealthResponses, PostApiV1MeetingsData, PostApiV1MeetingsErrors, PostApiV1MeetingsMeetingIdAudioData, PostApiV1MeetingsMeetingIdAudioErrors, PostApiV1MeetingsMeetingIdAudioResponses, PostApiV1MeetingsMeetingIdChatData, PostApiV1MeetingsMeetingIdChatErrors, PostApiV1MeetingsMeetingIdChatResponses, PostApiV1MeetingsMeetingIdEndData, PostApiV1MeetingsMeetingIdEndErrors, PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -25,3 +25,52 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * service answers. ``degraded`` when one does not; the response is 200 either way.
  */
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
+
+/**
+ * List Meetings
+ */
+export const getApiV1Meetings = <ThrowOnError extends boolean = false>(options?: Options<GetApiV1MeetingsData, ThrowOnError>): RequestResult<GetApiV1MeetingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetApiV1MeetingsResponses, unknown, ThrowOnError>({ url: '/api/v1/meetings', ...options });
+
+/**
+ * Create Meeting
+ */
+export const postApiV1Meetings = <ThrowOnError extends boolean = false>(options: Options<PostApiV1MeetingsData, ThrowOnError>): RequestResult<PostApiV1MeetingsResponses, PostApiV1MeetingsErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1MeetingsResponses, PostApiV1MeetingsErrors, ThrowOnError>({
+    url: '/api/v1/meetings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Meeting
+ */
+export const getApiV1MeetingsMeetingId = <ThrowOnError extends boolean = false>(options: Options<GetApiV1MeetingsMeetingIdData, ThrowOnError>): RequestResult<GetApiV1MeetingsMeetingIdResponses, GetApiV1MeetingsMeetingIdErrors, ThrowOnError> => (options.client ?? client).get<GetApiV1MeetingsMeetingIdResponses, GetApiV1MeetingsMeetingIdErrors, ThrowOnError>({ url: '/api/v1/meetings/{meeting_id}', ...options });
+
+/**
+ * Download Audio
+ */
+export const getApiV1MeetingsMeetingIdAudio = <ThrowOnError extends boolean = false>(options: Options<GetApiV1MeetingsMeetingIdAudioData, ThrowOnError>): RequestResult<GetApiV1MeetingsMeetingIdAudioResponses, GetApiV1MeetingsMeetingIdAudioErrors, ThrowOnError> => (options.client ?? client).get<GetApiV1MeetingsMeetingIdAudioResponses, GetApiV1MeetingsMeetingIdAudioErrors, ThrowOnError>({ url: '/api/v1/meetings/{meeting_id}/audio', ...options });
+
+/**
+ * Upload Audio
+ */
+export const postApiV1MeetingsMeetingIdAudio = <ThrowOnError extends boolean = false>(options: Options<PostApiV1MeetingsMeetingIdAudioData, ThrowOnError>): RequestResult<PostApiV1MeetingsMeetingIdAudioResponses, PostApiV1MeetingsMeetingIdAudioErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1MeetingsMeetingIdAudioResponses, PostApiV1MeetingsMeetingIdAudioErrors, ThrowOnError>({ url: '/api/v1/meetings/{meeting_id}/audio', ...options });
+
+/**
+ * Chat
+ */
+export const postApiV1MeetingsMeetingIdChat = <ThrowOnError extends boolean = false>(options: Options<PostApiV1MeetingsMeetingIdChatData, ThrowOnError>): RequestResult<PostApiV1MeetingsMeetingIdChatResponses, PostApiV1MeetingsMeetingIdChatErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1MeetingsMeetingIdChatResponses, PostApiV1MeetingsMeetingIdChatErrors, ThrowOnError>({
+    url: '/api/v1/meetings/{meeting_id}/chat',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * End Meeting
+ */
+export const postApiV1MeetingsMeetingIdEnd = <ThrowOnError extends boolean = false>(options: Options<PostApiV1MeetingsMeetingIdEndData, ThrowOnError>): RequestResult<PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsMeetingIdEndErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsMeetingIdEndErrors, ThrowOnError>({ url: '/api/v1/meetings/{meeting_id}/end', ...options });

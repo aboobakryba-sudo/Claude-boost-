@@ -131,6 +131,7 @@ name = "api-app"
 version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
+    { name = "agent" },
     { name = "db" },
     { name = "env" },
     { name = "fastapi", extra = ["standard-no-fastapi-cloud-cli"] },
@@ -139,6 +140,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "utils" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
 ]
 
 [package.dev-dependencies]
@@ -148,6 +150,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agent", editable = "apps/agent" },
     { name = "db", editable = "packages/py/db" },
     { name = "env", editable = "packages/py/env" },
     { name = "fastapi", extras = ["standard-no-fastapi-cloud-cli"], specifier = ">=0.143.0" },
@@ -156,6 +159,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.1" },
     { name = "utils", editable = "packages/py/utils" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
+    { name = "websockets", specifier = ">=17" },
 ]
 
 [package.metadata.requires-dev]
