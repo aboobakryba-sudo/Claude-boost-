@@ -81,6 +81,7 @@ export type ChatResponse = {
      * Sources
      */
     sources?: Array<DocumentReference>;
+    telemetry?: ProviderTelemetry | null;
 };
 
 /**
@@ -310,6 +311,191 @@ export type MeetingResponse = {
      * Transcript
      */
     transcript: string;
+};
+
+/**
+ * ProviderSettings
+ */
+export type ProviderSettings = {
+    /**
+     * Api Key Env
+     */
+    api_key_env?: string | null;
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Cost Currency
+     */
+    cost_currency?: string;
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Input Cost Per Million
+     */
+    input_cost_per_million?: number | null;
+    /**
+     * Kind
+     */
+    kind?: 'openai_compatible' | 'mistral';
+    /**
+     * Max Tokens
+     */
+    max_tokens?: number | null;
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Output Cost Per Million
+     */
+    output_cost_per_million?: number | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
+};
+
+/**
+ * ProviderTelemetry
+ */
+export type ProviderTelemetry = {
+    /**
+     * Cost Amount
+     */
+    cost_amount?: number | null;
+    /**
+     * Cost Currency
+     */
+    cost_currency?: string | null;
+    /**
+     * Cost Note
+     */
+    cost_note: string;
+    /**
+     * Fallback
+     */
+    fallback?: boolean;
+    /**
+     * Latency Ms
+     */
+    latency_ms?: number | null;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Upstream Provider
+     */
+    upstream_provider?: string | null;
+};
+
+/**
+ * ProviderTestRequest
+ */
+export type ProviderTestRequest = {
+    /**
+     * Allow External Call
+     */
+    allow_external_call?: boolean;
+    provider: ProviderSettings;
+};
+
+/**
+ * ProviderTestResponse
+ */
+export type ProviderTestResponse = {
+    /**
+     * Cost Amount
+     */
+    cost_amount?: number | null;
+    /**
+     * Cost Currency
+     */
+    cost_currency?: string | null;
+    /**
+     * Cost Note
+     */
+    cost_note: string;
+    /**
+     * External Call
+     */
+    external_call: boolean;
+    /**
+     * Latency Ms
+     */
+    latency_ms?: number | null;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Success
+     */
+    success: boolean;
+    /**
+     * Upstream Provider
+     */
+    upstream_provider?: string | null;
+};
+
+/**
+ * SettingsPayload
+ */
+export type SettingsPayload = {
+    /**
+     * Demo Mode
+     */
+    demo_mode?: boolean;
+    /**
+     * Faster Whisper Compute Type
+     */
+    faster_whisper_compute_type?: string;
+    /**
+     * Faster Whisper Device
+     */
+    faster_whisper_device?: string;
+    /**
+     * Faster Whisper Model
+     */
+    faster_whisper_model?: string;
+    /**
+     * Faster Whisper Model Dir
+     */
+    faster_whisper_model_dir?: string;
+    /**
+     * Llm Providers
+     */
+    llm_providers?: Array<ProviderSettings>;
+    /**
+     * Transcription Provider
+     */
+    transcription_provider?: 'voxtral' | 'faster-whisper';
+};
+
+/**
+ * SettingsStatus
+ */
+export type SettingsStatus = {
+    /**
+     * Can Manage Settings
+     */
+    can_manage_settings: boolean;
+    /**
+     * Demo Mode
+     */
+    demo_mode: boolean;
+    /**
+     * Transcription Provider
+     */
+    transcription_provider: string;
 };
 
 /**
@@ -731,3 +917,85 @@ export type PostApiV1MeetingsMeetingIdEndResponses = {
 };
 
 export type PostApiV1MeetingsMeetingIdEndResponse = PostApiV1MeetingsMeetingIdEndResponses[keyof PostApiV1MeetingsMeetingIdEndResponses];
+
+export type GetApiV1SettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings';
+};
+
+export type GetApiV1SettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsPayload;
+};
+
+export type GetApiV1SettingsResponse = GetApiV1SettingsResponses[keyof GetApiV1SettingsResponses];
+
+export type PutApiV1SettingsData = {
+    body: SettingsPayload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings';
+};
+
+export type PutApiV1SettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutApiV1SettingsError = PutApiV1SettingsErrors[keyof PutApiV1SettingsErrors];
+
+export type PutApiV1SettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsPayload;
+};
+
+export type PutApiV1SettingsResponse = PutApiV1SettingsResponses[keyof PutApiV1SettingsResponses];
+
+export type PostApiV1SettingsProvidersTestData = {
+    body: ProviderTestRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/providers/test';
+};
+
+export type PostApiV1SettingsProvidersTestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1SettingsProvidersTestError = PostApiV1SettingsProvidersTestErrors[keyof PostApiV1SettingsProvidersTestErrors];
+
+export type PostApiV1SettingsProvidersTestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProviderTestResponse;
+};
+
+export type PostApiV1SettingsProvidersTestResponse = PostApiV1SettingsProvidersTestResponses[keyof PostApiV1SettingsProvidersTestResponses];
+
+export type GetApiV1SettingsStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/status';
+};
+
+export type GetApiV1SettingsStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsStatus;
+};
+
+export type GetApiV1SettingsStatusResponse = GetApiV1SettingsStatusResponses[keyof GetApiV1SettingsStatusResponses];

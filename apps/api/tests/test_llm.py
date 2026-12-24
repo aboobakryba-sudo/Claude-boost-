@@ -6,7 +6,7 @@ import httpx
 import pytest
 from api import _meetings, llm
 from api.coaching import CoachingSuggestion
-from api.llm import CoachResult, NoLLMAvailable, ProviderSpec
+from api.llm import CoachResult, NoLLMAvailable, ProviderInvocation, ProviderSpec
 from db.models.transcript_segment import TranscriptSegment
 
 
@@ -72,13 +72,13 @@ async def test_providers_are_tried_in_order(monkeypatch: pytest.MonkeyPatch) -> 
         ),
     )
 
-    async def fake_openai(spec: ProviderSpec, prompt: str) -> str:
+    async def fake_openai(spec: ProviderSpec, prompt: str) -> ProviderInvocation:
         assert prompt == "prompt"
         if spec.name == "first":
             raise RuntimeError("unavailable")
-        return "réponse du second"
+        return ProviderInvocation(content="réponse du second")
 
-    monkeypatch.setattr(llm, "_run_openai_compatible", fake_openai)
+    monkeypatch.setattr(llm, "_run_openai_compatible_invocation", fake_openai)
 
     result = await llm.run_llm("prompt")
 
@@ -237,3 +237,35 @@ async def test_openai_compatible_provider_uses_documented_request_shape(
     assert payload["model"] == "mistral/test"
     assert payload["stream"] is False
     assert payload["max_tokens"] == 123
+
+
+@pytest.mark.asyncio
+async def test_omniroute_telemetry_uses_response_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "OK"}}], "usage": {"prompt_tokens": 2, "completion_tokens": 3}},
+            headers={
+                "X-OmniRoute-Response-Cost": "0.0000000000",
+                "X-OmniRoute-Latency-Ms": "12.5",
+                "X-OmniRoute-Provider": "local-upstream",
+                "X-OmniRoute-Tokens-In": "2",
+                "X-OmniRoute-Tokens-Out": "3",
+            },
+        )
+
+    real_client = httpx.AsyncClient
+
+    def client_factory(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(llm.httpx, "AsyncClient", client_factory)
+    result = await llm.test_provider(
+        ProviderSpec(name="omni", base_url="https://llm.example/v1", model="model")
+    )
+
+    assert result.cost_amount == 0.0
+    assert result.cost_currency == "USD"
+    assert result.latency_ms == 12.5
+    assert result.upstream_provider == "local-upstream"

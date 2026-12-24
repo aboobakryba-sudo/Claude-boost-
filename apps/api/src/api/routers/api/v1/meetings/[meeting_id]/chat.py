@@ -12,7 +12,8 @@ from api._meetings import (
     list_recent_meeting_records,
     list_transcript_segments,
     parse_assessment_markdown,
-    run_coach_agent,
+    provider_telemetry,
+    run_coach_agent_result,
 )
 from api.auth import CurrentUser
 from api.coaching import assessment_prompt, ensure_assessment_sections, local_chat_response, profile_prompt
@@ -61,7 +62,7 @@ async def chat(meeting_id: Annotated[UUID, Path()], payload: ChatRequest, user: 
         "Si tu utilises des informations web, cite les URL avec des liens Markdown. "
         "Si l'information est introuvable, dis-le clairement."
     )
-    content = await run_coach_agent(
+    result = await run_coach_agent_result(
         prompt,
         fallback=lambda: local_chat_response(
             meeting,
@@ -70,6 +71,7 @@ async def chat(meeting_id: Annotated[UUID, Path()], payload: ChatRequest, user: 
             "\n".join(part for part in (history_context, document_context) if part),
         ),
     )
+    content = result.content
     content = ensure_assessment_sections(content, meeting.coaching_profile)
     assessment = parse_assessment_markdown(content, meeting.coaching_profile)
     sources = [
@@ -89,4 +91,9 @@ async def chat(meeting_id: Annotated[UUID, Path()], payload: ChatRequest, user: 
     saved = await add_chat_record(meeting_id, user.id, "assistant", content)
     if saved is None:
         raise HTTPException(status_code=404, detail="Meeting not found")
-    return ChatResponse(content=content, sources=sources, assessment=assessment)
+    return ChatResponse(
+        content=content,
+        sources=sources,
+        assessment=assessment,
+        telemetry=provider_telemetry(result),
+    )

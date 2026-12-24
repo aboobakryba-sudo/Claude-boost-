@@ -6,6 +6,7 @@ import pytest
 from api._meetings import ChatMessageResponse, MeetingResponse
 from api.auth import UserPrincipal, get_current_user
 from api.coaching import CoachingSuggestion, generate_suggestion
+from api.llm import CoachResult
 from db.models.chat_message import ChatMessage
 from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
@@ -192,6 +193,10 @@ async def _agent(prompt: str, **kwargs: object) -> str:
     return "Réponse du coach synthétique"
 
 
+async def _chat_agent_result(prompt: str, **kwargs: object) -> CoachResult:
+    return CoachResult(content="Réponse du coach synthétique", provider="synthetic")
+
+
 async def _local_live_suggestion(
     segments: list[TranscriptSegment], profile: str
 ) -> CoachingSuggestion | None:
@@ -221,7 +226,7 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chat, "list_recent_meeting_records", store.recent_for_owner)
     monkeypatch.setattr(chat, "list_transcript_segments", store.list_segments)
     monkeypatch.setattr(chat, "search_document_records", lambda *args, **kwargs: _no_documents())
-    monkeypatch.setattr(chat, "run_coach_agent", _agent)
+    monkeypatch.setattr(chat, "run_coach_agent_result", _chat_agent_result)
     monkeypatch.setattr(end, "add_chat_record", store.add_chat, raising=False)
     monkeypatch.setattr(end, "finalize_meeting_record", store.finalize)
     monkeypatch.setattr(end, "list_transcript_segments", store.list_segments)

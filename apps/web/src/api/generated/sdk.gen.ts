@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteApiV1DocumentsDocumentIdData, DeleteApiV1DocumentsDocumentIdErrors, DeleteApiV1DocumentsDocumentIdResponses, DeleteApiV1MeetingsMeetingIdData, DeleteApiV1MeetingsMeetingIdErrors, DeleteApiV1MeetingsMeetingIdResponses, GetApiV1DocumentsData, GetApiV1DocumentsDocumentIdData, GetApiV1DocumentsDocumentIdErrors, GetApiV1DocumentsDocumentIdResponses, GetApiV1DocumentsResponses, GetApiV1MeetingsData, GetApiV1MeetingsMeetingIdAudioData, GetApiV1MeetingsMeetingIdAudioErrors, GetApiV1MeetingsMeetingIdAudioResponses, GetApiV1MeetingsMeetingIdData, GetApiV1MeetingsMeetingIdErrors, GetApiV1MeetingsMeetingIdResponses, GetApiV1MeetingsResponses, HealthData, HealthResponses, PostApiV1DocumentsData, PostApiV1DocumentsErrors, PostApiV1DocumentsResponses, PostApiV1DocumentsSearchData, PostApiV1DocumentsSearchErrors, PostApiV1DocumentsSearchResponses, PostApiV1DocumentsUploadData, PostApiV1DocumentsUploadErrors, PostApiV1DocumentsUploadResponses, PostApiV1MeetingsData, PostApiV1MeetingsErrors, PostApiV1MeetingsMeetingIdAudioData, PostApiV1MeetingsMeetingIdAudioErrors, PostApiV1MeetingsMeetingIdAudioResponses, PostApiV1MeetingsMeetingIdChatData, PostApiV1MeetingsMeetingIdChatErrors, PostApiV1MeetingsMeetingIdChatResponses, PostApiV1MeetingsMeetingIdEndData, PostApiV1MeetingsMeetingIdEndErrors, PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsResponses } from './types.gen';
+import type { DeleteApiV1DocumentsDocumentIdData, DeleteApiV1DocumentsDocumentIdErrors, DeleteApiV1DocumentsDocumentIdResponses, DeleteApiV1MeetingsMeetingIdData, DeleteApiV1MeetingsMeetingIdErrors, DeleteApiV1MeetingsMeetingIdResponses, GetApiV1DocumentsData, GetApiV1DocumentsDocumentIdData, GetApiV1DocumentsDocumentIdErrors, GetApiV1DocumentsDocumentIdResponses, GetApiV1DocumentsResponses, GetApiV1MeetingsData, GetApiV1MeetingsMeetingIdAudioData, GetApiV1MeetingsMeetingIdAudioErrors, GetApiV1MeetingsMeetingIdAudioResponses, GetApiV1MeetingsMeetingIdData, GetApiV1MeetingsMeetingIdErrors, GetApiV1MeetingsMeetingIdResponses, GetApiV1MeetingsResponses, GetApiV1SettingsData, GetApiV1SettingsResponses, GetApiV1SettingsStatusData, GetApiV1SettingsStatusResponses, HealthData, HealthResponses, PostApiV1DocumentsData, PostApiV1DocumentsErrors, PostApiV1DocumentsResponses, PostApiV1DocumentsSearchData, PostApiV1DocumentsSearchErrors, PostApiV1DocumentsSearchResponses, PostApiV1DocumentsUploadData, PostApiV1DocumentsUploadErrors, PostApiV1DocumentsUploadResponses, PostApiV1MeetingsData, PostApiV1MeetingsErrors, PostApiV1MeetingsMeetingIdAudioData, PostApiV1MeetingsMeetingIdAudioErrors, PostApiV1MeetingsMeetingIdAudioResponses, PostApiV1MeetingsMeetingIdChatData, PostApiV1MeetingsMeetingIdChatErrors, PostApiV1MeetingsMeetingIdChatResponses, PostApiV1MeetingsMeetingIdEndData, PostApiV1MeetingsMeetingIdEndErrors, PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsResponses, PostApiV1SettingsProvidersTestData, PostApiV1SettingsProvidersTestErrors, PostApiV1SettingsProvidersTestResponses, PutApiV1SettingsData, PutApiV1SettingsErrors, PutApiV1SettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -131,3 +131,37 @@ export const postApiV1MeetingsMeetingIdChat = <ThrowOnError extends boolean = fa
  * End Meeting
  */
 export const postApiV1MeetingsMeetingIdEnd = <ThrowOnError extends boolean = false>(options: Options<PostApiV1MeetingsMeetingIdEndData, ThrowOnError>): RequestResult<PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsMeetingIdEndErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsMeetingIdEndErrors, ThrowOnError>({ url: '/api/v1/meetings/{meeting_id}/end', ...options });
+
+/**
+ * Get Settings
+ */
+export const getApiV1Settings = <ThrowOnError extends boolean = false>(options?: Options<GetApiV1SettingsData, ThrowOnError>): RequestResult<GetApiV1SettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetApiV1SettingsResponses, unknown, ThrowOnError>({ url: '/api/v1/settings', ...options });
+
+/**
+ * Put Settings
+ */
+export const putApiV1Settings = <ThrowOnError extends boolean = false>(options: Options<PutApiV1SettingsData, ThrowOnError>): RequestResult<PutApiV1SettingsResponses, PutApiV1SettingsErrors, ThrowOnError> => (options.client ?? client).put<PutApiV1SettingsResponses, PutApiV1SettingsErrors, ThrowOnError>({
+    url: '/api/v1/settings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Test Settings Provider
+ */
+export const postApiV1SettingsProvidersTest = <ThrowOnError extends boolean = false>(options: Options<PostApiV1SettingsProvidersTestData, ThrowOnError>): RequestResult<PostApiV1SettingsProvidersTestResponses, PostApiV1SettingsProvidersTestErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1SettingsProvidersTestResponses, PostApiV1SettingsProvidersTestErrors, ThrowOnError>({
+    url: '/api/v1/settings/providers/test',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Settings Status
+ */
+export const getApiV1SettingsStatus = <ThrowOnError extends boolean = false>(options?: Options<GetApiV1SettingsStatusData, ThrowOnError>): RequestResult<GetApiV1SettingsStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetApiV1SettingsStatusResponses, unknown, ThrowOnError>({ url: '/api/v1/settings/status', ...options });

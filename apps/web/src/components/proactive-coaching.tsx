@@ -1,6 +1,7 @@
 import type { AssessmentResponse } from "@/api/generated";
 
 import { AssessmentView } from "./assessment";
+import { ProviderTelemetryView } from "./provider-telemetry";
 
 export type ProactiveSuggestion = {
   kind: string;
@@ -8,6 +9,11 @@ export type ProactiveSuggestion = {
   source?: string;
   fallback?: boolean;
   assessment?: AssessmentResponse | null;
+  latency_ms?: number | null;
+  cost_amount?: number | null;
+  cost_currency?: string | null;
+  cost_note?: string | null;
+  upstream_provider?: string | null;
 };
 
 const labels: Record<string, string> = {
@@ -39,8 +45,19 @@ export const ProactiveCoaching = ({ suggestions }: { suggestions: ProactiveSugge
               {suggestion.fallback ? <span className="ml-2 normal-case tracking-normal">· secours local</span> : null}
             </p>
             <p className="mt-1 text-sm text-blue-950">{suggestion.text}</p>
-            {suggestion.source && !suggestion.fallback ? (
-              <p className="mt-1 text-xs text-blue-600">Source : {suggestion.source}</p>
+            {suggestion.source || suggestion.latency_ms != null || suggestion.cost_amount != null ? (
+              <ProviderTelemetryView
+                showFallback={false}
+                telemetry={{
+                  provider: suggestion.source ?? "coach",
+                  upstream_provider: suggestion.upstream_provider,
+                  latency_ms: suggestion.latency_ms,
+                  cost_amount: suggestion.cost_amount,
+                  cost_currency: suggestion.cost_currency,
+                  cost_note: suggestion.cost_note ?? "non estimé",
+                  fallback: suggestion.fallback ?? false,
+                }}
+              />
             ) : null}
             {suggestion.assessment ? (
               <details className="mt-2">

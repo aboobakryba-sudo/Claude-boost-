@@ -4,7 +4,7 @@ Application autonome de coaching de réunion : capture micro du navigateur, tran
 
 ## Fonctionnalités
 
-- Capture du microphone et transcription française temps réel via Voxtral lorsque les identifiants serveur sont configurés.
+- Capture du microphone et transcription française via Voxtral lorsque les identifiants serveur sont configurés, ou via faster-whisper local en mode dégradé (extra optionnel, sans diarisation fiable).
 - Profils de coaching : général, QHSE, expertise ferroviaire, management, négociation, entretien professionnel et formation.
 - Coaching externe principal lorsque au moins un fournisseur LLM est configuré. Le moteur heuristique local n’est utilisé qu’en cas d’indisponibilité, d’échec ou de timeout, et est affiché comme « secours local ».
 - Architecture multi-LLM ordonnée : agent Mistral existant, serveur local compatible OpenAI (Ollama, vLLM, LM Studio) ou passerelle compatible OpenAI comme OmniRoute. Les fournisseurs sont essayés dans l’ordre.
@@ -49,7 +49,7 @@ Les réponses de chat retournent aussi un tableau `sources` structuré. Les prof
 ## Prérequis et limites
 
 - Les routes exigent un appelant authentifié. Le gateway Mistral fournit son jeton et l’API résout l’identité via `/v1/users/me` ; sans identité vérifiable, l’accès est refusé.
-- `MISTRAL_API_KEY` est toujours nécessaire pour la transcription Voxtral temps réel. Un LLM local ou OmniRoute ne remplace pas ce service de transcription.
+- `MISTRAL_API_KEY` est nécessaire pour la transcription Voxtral temps réel. Un LLM local ou OmniRoute ne remplace pas ce service de transcription. Pour la transcription locale, installez l’extra décrit dans [DEMO.md](DEMO.md#transcription-locale-avec-faster-whisper) ; le modèle peut être téléchargé une première fois et la diarisation n’y est pas fiable.
 - Tavily reste optionnel. La recherche dans les documents importés est locale et ne nécessite aucun abonnement.
 - Les tests avec doublures valident les contrats synthétiques, pas la capture microphone réelle, Voxtral, un fournisseur externe ou une réunion réelle.
 - Aucun enregistrement français réel consenti, aucune mesure de latence et aucune évaluation de pertinence sur réunion réelle ne sont présents dans ce travail. Ces validations restent à faire avec votre accord et, si un service payant est utilisé, votre autorisation de dépense.
@@ -63,7 +63,7 @@ Pour démarrer l’interface en local sans appel LLM externe :
 COACH_LLM_PROVIDERS=[] mistral dev --no-open
 ```
 
-La démonstration locale permet d’importer et rechercher des documents et d’utiliser le coach par règles. La transcription Voxtral reste indisponible sans `MISTRAL_API_KEY`. Cette démonstration ne doit pas être présentée comme une validation d’une réunion réelle.
+La démonstration locale permet d’importer et rechercher des documents et d’utiliser le coach par règles. Le panneau de démo propose des données synthétiques et un test du microphone local qui n’envoie aucun audio. La transcription Voxtral reste indisponible sans `MISTRAL_API_KEY` ; faster-whisper nécessite son extra local. Cette démonstration ne doit pas être présentée comme une validation d’une réunion réelle. Voir [DEMO.md](DEMO.md) pour la configuration des fournisseurs, la télémétrie et les limites PC/smartphone.
 
 ## Développement
 

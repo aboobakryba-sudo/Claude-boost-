@@ -6,17 +6,27 @@ import {
   deleteApiV1MeetingsMeetingId,
   getApiV1Meetings,
   getApiV1MeetingsMeetingId,
+  getApiV1SettingsStatus,
   postApiV1Meetings,
   postApiV1MeetingsMeetingIdChat,
   postApiV1MeetingsMeetingIdEnd,
 } from "@/api/generated";
-import type { AssessmentResponse, MeetingCreate, MeetingResponse } from "@/api/generated";
+import type {
+  AssessmentResponse,
+  MeetingCreate,
+  MeetingResponse,
+  ProviderTelemetry,
+  SettingsStatus,
+} from "@/api/generated";
 import { unwrap } from "@/api/unwrap";
 import { meetingAudioUrl, webSocketUrl } from "@/api/urls";
 import { AssessmentView } from "@/components/assessment";
+import { DemoPanel } from "@/components/demo-panel";
 import { DocumentsPanel } from "@/components/documents-panel";
 import { ProactiveCoaching } from "@/components/proactive-coaching";
+import { SettingsPanel } from "@/components/settings-panel";
 import type { ProactiveSuggestion } from "@/components/proactive-coaching";
+import { ProviderTelemetryView } from "@/components/provider-telemetry";
 
 type Capture = {
   stop: () => Promise<Blob>;
@@ -44,6 +54,9 @@ const MeetingCoachPage = () => {
   const [profile, setProfile] = useState<CoachingProfile>("general");
   const [transcript, setTranscript] = useState("");
   const [proactive, setProactive] = useState<ProactiveSuggestion[]>([]);
+  const [chatTelemetry, setChatTelemetry] = useState<ProviderTelemetry | null>(null);
+  const [transcriptionTelemetry, setTranscriptionTelemetry] = useState<ProviderTelemetry | null>(null);
+  const [settingsStatus, setSettingsStatus] = useState<SettingsStatus | null>(null);
   const [message, setMessage] = useState("");
   const [recording, setRecording] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -57,6 +70,12 @@ const MeetingCoachPage = () => {
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Erreur de chargement"));
   }, []);
 
+  useEffect(() => {
+    unwrap(getApiV1SettingsStatus({ throwOnError: true }))
+      .then(setSettingsStatus)
+      .catch(() => setSettingsStatus(null));
+  }, []);
+
   const openMeeting = async (meetingId: string) => {
     try {
       const meeting = await unwrap(
@@ -66,10 +85,27 @@ const MeetingCoachPage = () => {
       setTranscript(meeting.transcript);
       setProfile(isCoachingProfile(meeting.coaching_profile) ? meeting.coaching_profile : "general");
       setProactive([]);
+      setChatTelemetry(null);
+      setTranscriptionTelemetry(null);
       setError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Ouverture impossible");
     }
+  };
+
+  const loadDemo = (meeting: MeetingResponse, suggestions: ProactiveSuggestion[]) => {
+    if (captureRef.current) {
+      void captureRef.current.stop();
+      captureRef.current = null;
+    }
+    setCurrent(meeting);
+    setTranscript(meeting.transcript);
+    setProactive(suggestions);
+    setProfile(isCoachingProfile(meeting.coaching_profile) ? meeting.coaching_profile : "general");
+    setChatTelemetry(null);
+    setTranscriptionTelemetry(null);
+    setRecording(false);
+    setError(null);
   };
 
   const startCapture = async (meetingId: string) => {
@@ -92,9 +128,25 @@ const MeetingCoachPage = () => {
         source?: string;
         fallback?: boolean;
         assessment?: AssessmentResponse | null;
+        latency_ms?: number | null;
+        cost_amount?: number | null;
+        cost_currency?: string | null;
+        cost_note?: string | null;
+        upstream_provider?: string | null;
+        provider?: string;
       };
       if (data.type === "transcript" || data.type === "done") {
         setTranscript(data.text ?? "");
+        if (data.provider) {
+          setTranscriptionTelemetry({
+            provider: data.provider,
+            latency_ms: data.latency_ms ?? null,
+            cost_amount: data.cost_amount ?? null,
+            cost_currency: data.cost_currency ?? null,
+            cost_note: data.cost_note ?? "",
+            fallback: false,
+          });
+        }
       } else if (data.type === "coach") {
         const text = data.text ?? data.message;
         if (text) {
@@ -106,6 +158,11 @@ const MeetingCoachPage = () => {
               source: data.source,
               fallback: data.fallback,
               assessment: data.assessment,
+              latency_ms: data.latency_ms,
+              cost_amount: data.cost_amount,
+              cost_currency: data.cost_currency,
+              cost_note: data.cost_note,
+              upstream_provider: data.upstream_provider,
             },
           ].slice(-6));
         }
@@ -139,11 +196,31 @@ const MeetingCoachPage = () => {
 
     captureRef.current = {
       stop: async () => {
-        socket.close();
+        const finished = new Promise<void>((resolve) => {
+          if (socket.readyState !== WebSocket.OPEN) {
+            resolve();
+            return;
+          }
+          const timeout = window.setTimeout(resolve, 120000);
+          socket.addEventListener("message", (event) => {
+            try {
+              const data = JSON.parse(String(event.data)) as { type?: string };
+              if (data.type === "done" || data.type === "error") {
+                window.clearTimeout(timeout);
+                resolve();
+              }
+            } catch {
+              return;
+            }
+          });
+          socket.send(JSON.stringify({ type: "end" }));
+        });
         processor.disconnect();
         source.disconnect();
         stream.getTracks().forEach((track) => track.stop());
         await audioContext.close();
+        await finished;
+        socket.close();
         return new Promise<Blob>((resolve) => {
           recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
           recorder.stop();
@@ -169,6 +246,8 @@ const MeetingCoachPage = () => {
       setCurrent(meeting);
       setTranscript("");
       setProactive([]);
+      setChatTelemetry(null);
+      setTranscriptionTelemetry(null);
       await startCapture(meeting.id);
       setRecording(true);
       const refreshed = await unwrap(getApiV1Meetings({ throwOnError: true }));
@@ -231,6 +310,8 @@ const MeetingCoachPage = () => {
       setCurrent(null);
       setTranscript("");
       setProactive([]);
+      setChatTelemetry(null);
+      setTranscriptionTelemetry(null);
       setRecording(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Suppression impossible");
@@ -247,13 +328,14 @@ const MeetingCoachPage = () => {
     setBusy(true);
     setError(null);
     try {
-      await unwrap(
+      const response = await unwrap(
         postApiV1MeetingsMeetingIdChat({
           path: { meeting_id: current.id },
           body: { message },
           throwOnError: true,
         }),
       );
+      setChatTelemetry(response.telemetry ?? null);
       const refreshed = await unwrap(
         getApiV1MeetingsMeetingId({ path: { meeting_id: current.id }, throwOnError: true }),
       );
@@ -279,6 +361,8 @@ const MeetingCoachPage = () => {
       </header>
 
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+
+      <DemoPanel demoMode={settingsStatus?.demo_mode ?? false} onLoadDemo={loadDemo} />
 
       <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
         <aside className="flex min-w-0 flex-col gap-4">
@@ -344,6 +428,8 @@ const MeetingCoachPage = () => {
             </ul>
           </section>
 
+          <SettingsPanel status={settingsStatus} onStatusChange={setSettingsStatus} />
+
           <DocumentsPanel />
         </aside>
 
@@ -388,6 +474,7 @@ const MeetingCoachPage = () => {
                 <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-gray-50 p-3 text-sm">
                   {transcript || "L’audio transcrit apparaîtra ici."}
                 </pre>
+                {transcriptionTelemetry ? <ProviderTelemetryView telemetry={transcriptionTelemetry} /> : null}
               </div>
 
               <ProactiveCoaching suggestions={proactive} />
@@ -402,6 +489,7 @@ const MeetingCoachPage = () => {
                     </p>
                   ))}
                 </div>
+                {chatTelemetry ? <ProviderTelemetryView telemetry={chatTelemetry} /> : null}
                 <form onSubmit={sendMessage} className="mt-2 flex flex-col gap-2 sm:flex-row">
                   <input
                     value={message}

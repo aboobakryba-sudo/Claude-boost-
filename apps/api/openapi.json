@@ -117,6 +117,16 @@
             },
             "title": "Sources",
             "type": "array"
+          },
+          "telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderTelemetry"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -495,6 +505,364 @@
           "created_at"
         ],
         "title": "MeetingResponse",
+        "type": "object"
+      },
+      "ProviderSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key_env": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key Env"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "cost_currency": {
+            "default": "USD",
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Cost Currency",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "input_cost_per_million": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Cost Per Million"
+          },
+          "kind": {
+            "default": "openai_compatible",
+            "enum": [
+              "openai_compatible",
+              "mistral"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 4000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "output_cost_per_million": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Million"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 60.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProviderSettings",
+        "type": "object"
+      },
+      "ProviderTelemetry": {
+        "properties": {
+          "cost_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Amount"
+          },
+          "cost_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Currency"
+          },
+          "cost_note": {
+            "title": "Cost Note",
+            "type": "string"
+          },
+          "fallback": {
+            "default": false,
+            "title": "Fallback",
+            "type": "boolean"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "upstream_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Provider"
+          }
+        },
+        "required": [
+          "provider",
+          "cost_note"
+        ],
+        "title": "ProviderTelemetry",
+        "type": "object"
+      },
+      "ProviderTestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_external_call": {
+            "default": false,
+            "title": "Allow External Call",
+            "type": "boolean"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderSettings"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "ProviderTestRequest",
+        "type": "object"
+      },
+      "ProviderTestResponse": {
+        "properties": {
+          "cost_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Amount"
+          },
+          "cost_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Currency"
+          },
+          "cost_note": {
+            "title": "Cost Note",
+            "type": "string"
+          },
+          "external_call": {
+            "title": "External Call",
+            "type": "boolean"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "upstream_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Provider"
+          }
+        },
+        "required": [
+          "success",
+          "external_call",
+          "provider",
+          "cost_note"
+        ],
+        "title": "ProviderTestResponse",
+        "type": "object"
+      },
+      "SettingsPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "demo_mode": {
+            "default": false,
+            "title": "Demo Mode",
+            "type": "boolean"
+          },
+          "faster_whisper_compute_type": {
+            "default": "int8",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Faster Whisper Compute Type",
+            "type": "string"
+          },
+          "faster_whisper_device": {
+            "default": "cpu",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Faster Whisper Device",
+            "type": "string"
+          },
+          "faster_whisper_model": {
+            "default": "base",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Faster Whisper Model",
+            "type": "string"
+          },
+          "faster_whisper_model_dir": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Faster Whisper Model Dir",
+            "type": "string"
+          },
+          "llm_providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderSettings"
+            },
+            "title": "Llm Providers",
+            "type": "array"
+          },
+          "transcription_provider": {
+            "default": "voxtral",
+            "enum": [
+              "voxtral",
+              "faster-whisper"
+            ],
+            "title": "Transcription Provider",
+            "type": "string"
+          }
+        },
+        "title": "SettingsPayload",
+        "type": "object"
+      },
+      "SettingsStatus": {
+        "properties": {
+          "can_manage_settings": {
+            "title": "Can Manage Settings",
+            "type": "boolean"
+          },
+          "demo_mode": {
+            "title": "Demo Mode",
+            "type": "boolean"
+          },
+          "transcription_provider": {
+            "title": "Transcription Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "demo_mode",
+          "transcription_provider",
+          "can_manage_settings"
+        ],
+        "title": "SettingsStatus",
         "type": "object"
       },
       "ValidationError": {
@@ -1066,6 +1434,116 @@
           }
         },
         "summary": "End Meeting"
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "operationId": "get_api_v1_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsPayload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings"
+      },
+      "put": {
+        "operationId": "put_api_v1_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsPayload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Settings"
+      }
+    },
+    "/api/v1/settings/providers/test": {
+      "post": {
+        "operationId": "post_api_v1_settings_providers_test",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Settings Provider"
+      }
+    },
+    "/api/v1/settings/status": {
+      "get": {
+        "operationId": "get_api_v1_settings_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Settings Status"
       }
     }
   }

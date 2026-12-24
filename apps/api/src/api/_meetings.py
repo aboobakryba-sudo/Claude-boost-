@@ -1,7 +1,9 @@
 import asyncio
 import json
 import re
+import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -45,10 +47,21 @@ class AssessmentResponse(BaseModel):
     recommendations: list[str] = Field(default_factory=list)
 
 
+class ProviderTelemetry(BaseModel):
+    provider: str
+    upstream_provider: str | None = None
+    latency_ms: float | None = None
+    cost_amount: float | None = None
+    cost_currency: str | None = None
+    cost_note: str
+    fallback: bool = False
+
+
 class ChatResponse(BaseModel):
     content: str
     sources: list[DocumentReference] = Field(default_factory=list)
     assessment: AssessmentResponse | None = None
+    telemetry: ProviderTelemetry | None = None
 
 
 class ChatMessageResponse(BaseModel):
@@ -288,6 +301,18 @@ async def meeting_to_response(meeting: Meeting, owner_id: str) -> MeetingRespons
     )
 
 
+def provider_telemetry(result: CoachResult) -> ProviderTelemetry:
+    return ProviderTelemetry(
+        provider=result.provider,
+        upstream_provider=result.upstream_provider,
+        latency_ms=result.latency_ms,
+        cost_amount=result.cost_amount,
+        cost_currency=result.cost_currency,
+        cost_note=result.cost_note,
+        fallback=result.fallback,
+    )
+
+
 async def run_coach_agent_result(
     prompt: str, *, fallback: Callable[[], str] | None = None
 ) -> CoachResult:
@@ -302,15 +327,26 @@ async def run_coach_agent(prompt: str, *, fallback: Callable[[], str] | None = N
 async def generate_live_suggestion(
     segments: list[TranscriptSegment], profile: str
 ) -> CoachingSuggestion | None:
+    started = time.perf_counter()
     try:
         result = await asyncio.wait_for(
             run_llm(live_coaching_prompt(segments, profile)),
             timeout=coaching_env.coach_llm_timeout_seconds,
         )
-        return parse_live_suggestion(
+        suggestion = parse_live_suggestion(
             result.content,
             result.provider,
             require_assessment=profile in ASSESSMENT_PROFILES,
+        )
+        if suggestion is None:
+            return None
+        return replace(
+            suggestion,
+            latency_ms=result.latency_ms,
+            cost_amount=result.cost_amount,
+            cost_currency=result.cost_currency,
+            cost_note=result.cost_note,
+            upstream_provider=result.upstream_provider,
         )
     except Exception:
         fallback = generate_suggestion(segments, profile)
@@ -322,6 +358,10 @@ async def generate_live_suggestion(
             source="local_rules",
             fallback=True,
             assessment=local_assessment_payload(profile, segments),
+            latency_ms=round((time.perf_counter() - started) * 1000, 1),
+            cost_amount=None,
+            cost_currency=None,
+            cost_note="secours local ; coût d’un éventuel appel externe non estimé",
         )
 
 

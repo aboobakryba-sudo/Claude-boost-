@@ -17,6 +17,8 @@ from api._meetings import (
     set_meeting_transcript,
 )
 from api.auth import CurrentUser
+from api.local_transcription import FasterWhisperTranscriber, LocalTranscriptionError
+from api.runtime_settings import RuntimeSettings, get_runtime_settings
 
 router = APIRouter()
 
@@ -54,9 +56,145 @@ async def _send_proactive_hint(
             "source": suggestion.source,
             "fallback": suggestion.fallback,
             "assessment": suggestion.assessment,
+            "latency_ms": suggestion.latency_ms,
+            "cost_amount": suggestion.cost_amount,
+            "cost_currency": suggestion.cost_currency,
+            "cost_note": suggestion.cost_note,
+            "upstream_provider": suggestion.upstream_provider,
         },
     )
     return suggestion.text
+
+
+async def _transcribe_with_faster_whisper(
+    websocket: WebSocket,
+    meeting_id: UUID,
+    owner_id: str,
+    profile: str,
+    settings: RuntimeSettings,
+    send_lock: asyncio.Lock,
+) -> None:
+    transcriber = FasterWhisperTranscriber(settings)
+    buffer = bytearray()
+    live_transcript = ""
+    position = 0
+    offset_s = 0.0
+
+    async def flush(final: bool) -> None:
+        nonlocal live_transcript, position, offset_s
+        if not buffer or (not final and len(buffer) < 64000):
+            if final:
+                await _send_json(
+                    websocket,
+                    send_lock,
+                    {
+                        "type": "done",
+                        "text": live_transcript,
+                        "provider": "faster-whisper",
+                        "latency_ms": None,
+                        "cost_amount": 0.0,
+                        "cost_currency": "USD",
+                        "cost_note": "transcription locale, aucun appel API",
+                    },
+                )
+            return
+        pcm = bytes(buffer)
+        buffer.clear()
+        chunk_offset = offset_s
+        offset_s += len(pcm) / 2 / 16000
+        try:
+            result = await asyncio.to_thread(transcriber.transcribe, pcm, chunk_offset)
+        except LocalTranscriptionError as error:
+            await _send_json(
+                websocket,
+                send_lock,
+                {"type": "error", "message": str(error)},
+            )
+            return
+        for segment in result.segments:
+            position += 1
+            live_transcript = f"{live_transcript} {segment.text}".strip()
+            added = await add_transcript_segment(
+                meeting_id,
+                owner_id,
+                speaker_id=None,
+                text=segment.text,
+                start_s=segment.start_s,
+                end_s=segment.end_s,
+                position=position,
+            )
+            if not added:
+                await websocket.close(code=4404)
+                return
+            updated = await set_meeting_transcript(meeting_id, owner_id, live_transcript)
+            if updated is None:
+                await websocket.close(code=4404)
+                return
+            await _send_json(
+                websocket,
+                send_lock,
+                {
+                    "type": "transcript",
+                    "text": live_transcript,
+                    "speaker_id": None,
+                    "provider": "faster-whisper",
+                    "latency_ms": result.latency_ms,
+                    "cost_amount": 0.0,
+                    "cost_currency": "USD",
+                    "cost_note": "transcription locale, aucun appel API",
+                },
+            )
+            if position % 3 == 0:
+                await _send_proactive_hint(
+                    websocket, meeting_id, owner_id, profile, None, send_lock
+                )
+        if final:
+            await _send_json(
+                websocket,
+                send_lock,
+                {
+                    "type": "done",
+                    "text": live_transcript,
+                    "provider": "faster-whisper",
+                    "latency_ms": result.latency_ms,
+                    "cost_amount": 0.0,
+                    "cost_currency": "USD",
+                    "cost_note": "transcription locale, aucun appel API",
+                },
+            )
+
+    try:
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+            chunk = message.get("bytes")
+            if chunk:
+                buffer.extend(chunk)
+                await flush(False)
+                continue
+            raw = message.get("text")
+            if not raw:
+                continue
+            try:
+                event = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if event.get("type") == "end":
+                await flush(True)
+                return
+    except WebSocketDisconnect:
+        return
+    except Exception:
+        with suppress(Exception):
+            await _send_json(
+                websocket,
+                send_lock,
+                {"type": "error", "message": "La transcription locale a échoué"},
+            )
+    finally:
+        with suppress(Exception):
+            await websocket.close()
 
 
 @router.websocket("")
@@ -69,6 +207,18 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
         await websocket.close(code=4403)
         return
     await websocket.accept()
+    settings = await get_runtime_settings()
+    send_lock = asyncio.Lock()
+    if settings.transcription_provider == "faster-whisper":
+        await _transcribe_with_faster_whisper(
+            websocket,
+            meeting_id,
+            user.id,
+            meeting.coaching_profile,
+            settings,
+            send_lock,
+        )
+        return
     api_key = mistral_env.mistral_api_key
     if not api_key:
         await websocket.send_json({"type": "error", "message": "Transcription unavailable"})
@@ -77,7 +227,6 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
 
     live_transcript = ""
     position = 0
-    send_lock = asyncio.Lock()
     hint_queue: asyncio.Queue[int | None] = asyncio.Queue()
 
     async def hint_worker() -> None:
@@ -117,10 +266,12 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
             await upstream.recv()
 
             async def forward_audio() -> None:
+                ended = False
                 try:
                     while True:
                         message = await websocket.receive()
                         if message["type"] == "websocket.disconnect":
+                            ended = True
                             break
                         chunk = message.get("bytes")
                         if chunk:
@@ -132,11 +283,21 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
                                     }
                                 )
                             )
+                        raw = message.get("text")
+                        if raw:
+                            try:
+                                event = json.loads(raw)
+                            except json.JSONDecodeError:
+                                continue
+                            if event.get("type") == "end" and not ended:
+                                await upstream.send(json.dumps({"type": "input_audio.end"}))
+                                ended = True
                 except WebSocketDisconnect:
-                    pass
+                    ended = True
                 finally:
-                    with suppress(Exception):
-                        await upstream.send(json.dumps({"type": "input_audio.end"}))
+                    if not ended:
+                        with suppress(Exception):
+                            await upstream.send(json.dumps({"type": "input_audio.end"}))
 
             sender = asyncio.create_task(forward_audio())
             hints = asyncio.create_task(hint_worker())
@@ -170,7 +331,13 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
                         await _send_json(
                             websocket,
                             send_lock,
-                            {"type": "transcript", "text": live_transcript, "speaker_id": speaker_id},
+                            {
+                                "type": "transcript",
+                                "text": live_transcript,
+                                "speaker_id": speaker_id,
+                                "provider": "voxtral",
+                                "cost_note": "tarif Voxtral non communiqué",
+                            },
                         )
                         if position % 3 == 0:
                             await hint_queue.put(position)
@@ -186,7 +353,12 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
                         await _send_json(
                             websocket,
                             send_lock,
-                            {"type": "done", "text": final_transcript},
+                            {
+                                "type": "done",
+                                "text": final_transcript,
+                                "provider": "voxtral",
+                                "cost_note": "tarif Voxtral non communiqué",
+                            },
                         )
                         break
                     elif kind == "error":

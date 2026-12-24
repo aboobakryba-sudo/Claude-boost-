@@ -124,6 +124,11 @@ class CoachingSuggestion:
     source: str = "local_rules"
     fallback: bool = True
     assessment: dict[str, list[str]] | None = None
+    latency_ms: float | None = None
+    cost_amount: float | None = None
+    cost_currency: str | None = None
+    cost_note: str | None = "non estimé"
+    upstream_provider: str | None = None
 
 
 SUGGESTION_KINDS = frozenset({"contradiction", "objection", "speaking", "response", "action", "argument"})
