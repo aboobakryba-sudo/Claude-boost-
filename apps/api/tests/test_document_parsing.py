@@ -1,10 +1,9 @@
 from io import BytesIO
+from zipfile import ZipFile
 
 import pytest
 from api.document_parsing import DocumentParseError, extract_document_text
 from docx import Document
-from pptx import Presentation
-from pptx.util import Inches
 
 
 def test_txt_and_markdown_are_decoded() -> None:
@@ -26,12 +25,15 @@ def test_word_document_preserves_paragraph_references() -> None:
 
 
 def test_powerpoint_document_preserves_slide_references() -> None:
-    presentation = Presentation()
-    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
-    shape = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(5), Inches(1))
-    shape.text = "Consigne de sécurité"
     data = BytesIO()
-    presentation.save(data)
+    with ZipFile(data, "w") as archive:
+        archive.writestr(
+            "ppt/slides/slide1.xml",
+            """<p:sld xmlns:p="urn:example:presentation" xmlns:a="urn:example:drawing">
+              <p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Consigne de sécurité</a:t></a:r></a:p>
+              </p:txBody></p:sp></p:spTree></p:cSld>
+            </p:sld>""",
+        )
 
     content = extract_document_text("consignes.pptx", data.getvalue())
 

@@ -1,5 +1,8 @@
+import re
+import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_EXTRACTED_CHARS = 200_000
@@ -69,20 +72,29 @@ def _word_document(data: bytes) -> str:
 
 
 def _powerpoint_document(data: bytes) -> str:
-    from pptx import Presentation
-
     try:
-        presentation = Presentation(BytesIO(data))
-        slides: list[str] = []
-        for number, slide in enumerate(presentation.slides, start=1):
-            texts = [
-                shape.text.strip()
-                for shape in slide.shapes
-                if hasattr(shape, "text") and shape.text and shape.text.strip()
-            ]
-            if texts:
-                slides.append(f"[Slide {number}]\n" + "\n".join(texts))
-        return _validated("\n\n".join(slides))
+        with ZipFile(BytesIO(data)) as archive:
+            slide_files: list[tuple[int, str]] = []
+            for name in archive.namelist():
+                match = re.fullmatch(r"ppt/slides/slide(\d+)\.xml", name)
+                if match:
+                    slide_files.append((int(match.group(1)), name))
+            if not slide_files:
+                raise DocumentParseError("La présentation PowerPoint ne contient aucune slide")
+            slides: list[str] = []
+            for number, name in sorted(slide_files):
+                root = ET.fromstring(archive.read(name))
+                texts = [
+                    element.text.strip()
+                    for element in root.iter()
+                    if isinstance(element.tag, str)
+                    and (element.tag == "t" or element.tag.endswith("}t"))
+                    and element.text
+                    and element.text.strip()
+                ]
+                if texts:
+                    slides.append(f"[Slide {number}]\n" + "\n".join(texts))
+            return _validated("\n\n".join(slides))
     except DocumentParseError:
         raise
     except Exception as error:

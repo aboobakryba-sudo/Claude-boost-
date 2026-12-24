@@ -42,7 +42,7 @@ COACH_LLM_MAX_TOKENS=400
 
 ## Documents et évaluations QHSE/ferroviaire
 
-Le point d’API `POST /api/v1/documents/upload` accepte les fichiers jusqu’à 10 Mo. L’extraction est locale avec `pypdf`, `python-docx` et `python-pptx` ; le texte extrait est limité à 200 000 caractères. Les PDF scannés sans couche texte, les PDF chiffrés et les anciens formats `.doc` sont refusés avec une erreur explicite. Les marqueurs `[Page N]`, `[Paragraphe N]`, `[Tableau N]` et `[Slide N]` sont conservés pour les références.
+Le point d’API `POST /api/v1/documents/upload` accepte les fichiers jusqu’à 10 Mo. L’extraction est locale avec `pypdf`, `python-docx` et la lecture OOXML native des PPTX ; le texte extrait est limité à 200 000 caractères. Les PDF scannés sans couche texte, les PDF chiffrés et les anciens formats `.doc` sont refusés avec une erreur explicite. Les marqueurs `[Page N]`, `[Paragraphe N]`, `[Tableau N]` et `[Slide N]` sont conservés pour les références.
 
 Les réponses de chat retournent aussi un tableau `sources` structuré. Les profils QHSE/rail retournent une évaluation avec `facts`, `requirements`, `hypotheses` et `recommendations`, y compris dans l’objet `assessment` des suggestions temps réel. Les sections sont normalisées côté API si le modèle externe les omet. Les propositions du transcript sont traitées comme des déclarations à vérifier, jamais comme des faits réglementaires établis.
 
