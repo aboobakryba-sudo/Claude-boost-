@@ -14,7 +14,12 @@ router = APIRouter()
 
 @router.post("", response_model=MeetingResponse, status_code=201)
 async def create_meeting(payload: MeetingCreate, user: CurrentUser) -> MeetingResponse:
-    meeting = await create_meeting_record(payload.title, user.id)
+    meeting = await create_meeting_record(
+        payload.title,
+        user.id,
+        coaching_profile=payload.coaching_profile,
+        consent_given=payload.consent_given,
+    )
     return await meeting_to_response(meeting, user.id)
 
 

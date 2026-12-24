@@ -1,23 +1,25 @@
 # Meeting Coach
 
-Application de coaching de réunion avec capture micro du navigateur, transcription en direct, coaching contextuel et compte rendu.
+Application autonome de coaching de réunion : capture micro du navigateur, transcription française, suggestions en direct, documents professionnels, historique et comptes rendus.
 
 ## Fonctionnalités
 
-- Création et liste des réunions réservées à leur propriétaire authentifié.
-- Capture du micro et transcription Mistral temps réel lorsque les identifiants de l’appelant sont disponibles.
-- Transcription, messages, audio, résumé et plan d’action scopés par utilisateur sur les routes HTTP et WebSocket.
-- Coaching proactif local affiché dans le flux WebSocket à partir du transcript.
-- Chat de coaching et génération du compte rendu via l’agent configuré.
-- Consentement explicite dans l’interface avant le démarrage de l’enregistrement.
+- Capture du microphone et transcription française temps réel via Voxtral lorsque les identifiants serveur sont configurés.
+- Profils de coaching : général, QHSE, expertise ferroviaire, management, négociation, entretien professionnel et formation.
+- Suggestions écrites non intrusives : réponses, arguments, objections, contradictions potentielles, prise de parole et points d’action.
+- Moteur local de coaching et de compte rendu lorsque aucune API payante n’est configurée ; les réponses locales sont explicitement étiquetées « règles ».
+- Import et recherche locale dans des documents professionnels TXT ou Markdown, avec isolation par propriétaire.
+- Mémoire contextuelle à partir des réunions précédentes, historique, résumés et plans d’action.
+- Interface responsive pour PC et smartphone, avec suggestions dans un panneau non modal.
+- Consentement requis avant l’ouverture du flux de transcription, isolation des enregistrements et suppression propriétaire de la réunion ou du document.
 
 ## Prérequis et limites
 
-- Les routes de réunion exigent un appelant authentifié. Le gateway Mistral fourni son jeton ; l’API résout alors l’identité via `/v1/users/me`. Sans identité vérifiable, les routes répondent 401 et le WebSocket est refusé avant acceptation.
-- `MISTRAL_API_KEY` est nécessaire pour la transcription Voxtral et l’agent externe dans l’implémentation actuelle. Le gateway est requis pour authentifier les routes. Tavily reste optionnel.
-- Les enregistrements créés avant l’activation de la propriété restent inaccessibles après la migration `meeting_coach_0002` ; ils ne sont pas attribués arbitrairement à un utilisateur.
-- Teams/Meet n’est pas un mode opérationnel. Voir [TEAMS_MEET.md](TEAMS_MEET.md) pour le consentement individuel et l’intégration officielle requises.
-- Les tests avec doublures ne valident pas une capture Teams/Meet, un modèle Whisper local ou un service Mistral externe.
+- Les routes exigent un appelant authentifié. Le gateway Mistral fournit son jeton et l’API résout l’identité via `/v1/users/me` ; sans identité vérifiable, l’accès est refusé.
+- `MISTRAL_API_KEY` est nécessaire pour la transcription Voxtral et l’agent externe. Sans cette clé, le coaching local et les comptes rendus par règles restent disponibles, mais la transcription temps réel ne l’est pas.
+- Tavily reste optionnel. La recherche dans les documents importés est locale et ne nécessite aucun abonnement.
+- Les tests avec doublures ne valident pas la capture microphone réelle, Voxtral ou un service externe.
+- Teams et Google Meet ne font pas partie des priorités de développement.
 
 ## Développement
 
@@ -34,7 +36,7 @@ bash tools/uv.sh run --all-packages pytest --confcutdir=. --rootdir=. apps/api/t
 cd apps/web && bun test --preload ./src/test/setup.js
 ```
 
-Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute aussi les contrats Postgres, les builds, les types, le lint et les audits. Une CI verte ne vaut pas validation des intégrations externes ou d’une réunion Teams/Meet réelle.
+Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute aussi les contrats Postgres, les builds, les types, le lint et les audits. Une CI verte ne valide pas les intégrations externes ni le matériel microphone.
 
 ## Déploiement
 

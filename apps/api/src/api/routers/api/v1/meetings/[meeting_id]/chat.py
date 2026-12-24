@@ -3,14 +3,18 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path
 
+from api._documents import search_document_records
 from api._meetings import (
     ChatRequest,
     ChatResponse,
     add_chat_record,
     get_meeting_record,
+    list_recent_meeting_records,
+    list_transcript_segments,
     run_coach_agent,
 )
 from api.auth import CurrentUser
+from api.coaching import local_chat_response, profile_prompt
 
 router = APIRouter()
 
@@ -23,15 +27,44 @@ async def chat(meeting_id: Annotated[UUID, Path()], payload: ChatRequest, user: 
     saved = await add_chat_record(meeting_id, user.id, "user", payload.message)
     if saved is None:
         raise HTTPException(status_code=404, detail="Meeting not found")
+
+    history = await list_recent_meeting_records(user.id, limit=4)
+    history_context = "\n".join(
+        f"Réunion {item.title} ({item.status}) : {item.summary or item.transcript[-500:]}"
+        for item in history
+        if item.id != meeting.id
+    )
+    documents = await search_document_records(user.id, payload.message, limit=3)
+    document_context = "\n".join(
+        f"Document {document.name} : {document.excerpt}" for document in documents
+    )
+    segments = await list_transcript_segments(meeting_id, user.id, limit=20)
+    context = [
+        f"Titre de la réunion : {meeting.title}",
+        f"Profil de coaching : {meeting.coaching_profile}",
+        profile_prompt(meeting.coaching_profile),
+        f"Transcript :\n{meeting.transcript or '(pas encore de transcript)'}",
+    ]
+    if history_context:
+        context.append(f"Mémoire des réunions précédentes :\n{history_context}")
+    if document_context:
+        context.append(f"Extraits de vos documents professionnels :\n{document_context}")
     prompt = (
         "Tu es le coach de la réunion. Réponds en français, de façon concise et actionnable.\n"
-        f"Titre de la réunion : {meeting.title}\n"
-        f"Transcript :\n{meeting.transcript or '(pas encore de transcript)'}\n\n"
-        f"Question : {payload.message}\n"
+        + "\n\n".join(context)
+        + f"\n\nQuestion : {payload.message}\n"
         "Si tu utilises des informations web, cite les URL avec des liens Markdown. "
         "Si l'information est introuvable, dis-le clairement."
     )
-    content = await run_coach_agent(prompt)
+    content = await run_coach_agent(
+        prompt,
+        fallback=lambda: local_chat_response(
+            meeting,
+            payload.message,
+            segments,
+            "\n".join(part for part in (history_context, document_context) if part),
+        ),
+    )
     saved = await add_chat_record(meeting_id, user.id, "assistant", content)
     if saved is None:
         raise HTTPException(status_code=404, detail="Meeting not found")

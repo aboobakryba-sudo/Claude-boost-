@@ -16,18 +16,18 @@ Pour l’API :
 
 - `DATABASE_URL` : URL Postgres/Neon au format `postgresql+asyncpg://...`.
 - `CORS_ORIGIN` : origine du frontend, par exemple `https://meeting-coach-web.onrender.com`. Plusieurs origines peuvent être séparées par des virgules. Les cookies sont autorisés avec cette liste.
-- `MISTRAL_API_KEY` : nécessaire pour Voxtral et l’agent externe dans l’implémentation actuelle ; ne jamais la mettre dans le frontend. Le gateway d’authentification est un réglage distinct.
-- `TAVILY_CREDENTIALS_NAME` : vide pour désactiver la recherche web.
-- Le gateway d’authentification doit fournir le jeton d’appelant et permettre la résolution de `/v1/users/me`. Sans cette identité vérifiable, les routes de réunion refusent l’accès ; ne pas contourner ce refus avec un en-tête utilisateur forgeable.
+- `MISTRAL_API_KEY` : nécessaire pour Voxtral et l’agent externe ; ne jamais la mettre dans le frontend. Sans clé, le coaching local par règles reste disponible.
+- `TAVILY_CREDENTIALS_NAME` : vide pour désactiver la recherche web. La recherche dans les documents TXT/Markdown importés est locale.
+- Le gateway d’authentification doit fournir le jeton d’appelant et permettre la résolution de `/v1/users/me`. Sans cette identité vérifiable, les routes de réunion et de documents refusent l’accès ; ne pas contourner ce refus avec un en-tête utilisateur forgeable.
 
 Pour le frontend, au moment du build :
 
-- `VITE_API_URL=https://meeting-coach-api.onrender.com` : origine publique du service API, sans `/api` final obligatoire.
+- `VITE_API_URL=https://meeting-coach-api.onrender.com` : origine publique du service API.
 - `APP_NAME=Meeting Coach`.
 
 Le client HTTP utilise cette origine avec `credentials: "include"`. Les URL audio et les URL WebSocket sont construites depuis la même origine ; HTTPS devient automatiquement `wss`. Une URL same-origin reste utilisable derrière un reverse proxy qui route `/api` vers l’API.
 
-## Migrations
+## Migrations et confidentialité
 
 Le CMD de production de l’API ne lance pas les migrations. Exécuter une fois :
 
@@ -35,14 +35,12 @@ Le CMD de production de l’API ne lance pas les migrations. Exécuter une fois 
 bash tools/db.sh migrate
 ```
 
-avec `DATABASE_URL`, ou configurer la commande de pré-démarrage du service. La migration `meeting_coach_0002` ajoute `owner_id` et laisse les anciennes réunions sans propriétaire accessible à personne.
+avec `DATABASE_URL`, ou configurer la commande de pré-démarrage du service.
+
+La migration `meeting_coach_0003` ajoute les profils, le consentement d’enregistrement et la table des documents professionnels. Les anciennes réunions restent sans consentement d’enregistrement et ne peuvent pas ouvrir le flux de transcription. Les réunions et documents peuvent être supprimés par leur propriétaire ; les anciennes réunions sans `owner_id` restent inaccessibles.
 
 ## Option gratuite et limites
 
 Render Free peut héberger les deux services web et Neon Free Postgres, mais une instance Render Free se met en veille après 15 minutes d’inactivité et dispose de 512 Mo de RAM. Ces limites ne rendent pas la transcription locale ou la diarisation garantie. Aucun déploiement public n’est effectué par ce dépôt sans autorisation.
 
-Le mode Free de Mistral ne fournit pas nécessairement un accès API payant. Sans identifiants valides, la transcription Voxtral et le coaching externe restent bloqués ; Tavily reste optionnel.
-
-## Teams et Meet
-
-Le mode d’écoute Teams/Meet n’est pas activé. Voir [TEAMS_MEET.md](TEAMS_MEET.md) pour l’intégration officielle, le consentement individuel des participants, la révocation et les tests nécessaires.
+Le mode Free de Mistral ne fournit pas nécessairement un accès API payant. Sans identifiants valides, la transcription Voxtral et le coaching externe restent bloqués ; le moteur local par règles et la recherche documentaire locale ne dépendent pas de ces services.

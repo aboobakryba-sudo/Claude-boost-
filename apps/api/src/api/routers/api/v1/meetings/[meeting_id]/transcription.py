@@ -16,7 +16,7 @@ from api._meetings import (
     set_meeting_transcript,
 )
 from api.auth import CurrentUser
-from api.coaching import proactive_coaching
+from api.coaching import generate_suggestion
 
 router = APIRouter()
 
@@ -27,17 +27,25 @@ async def _send_proactive_hint(
     websocket: WebSocket,
     meeting_id: UUID,
     owner_id: str,
+    profile: str,
     previous: str | None,
 ) -> str | None:
     segments = await list_transcript_segments(meeting_id, owner_id)
-    hint = proactive_coaching(segments)
-    if hint is None or hint == previous:
+    suggestion = generate_suggestion(segments, profile)
+    if suggestion is None or suggestion.text == previous:
         return previous
-    saved = await add_chat_record(meeting_id, owner_id, "coach", hint)
+    saved = await add_chat_record(meeting_id, owner_id, "coach", suggestion.text)
     if saved is None:
         return previous
-    await websocket.send_json({"type": "coach", "message": hint})
-    return hint
+    await websocket.send_json(
+        {
+            "type": "coach",
+            "kind": suggestion.kind,
+            "text": suggestion.text,
+            "message": suggestion.text,
+        }
+    )
+    return suggestion.text
 
 
 @router.websocket("")
@@ -45,6 +53,9 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
     meeting = await get_meeting_record(meeting_id, user.id)
     if meeting is None:
         await websocket.close(code=4404)
+        return
+    if not meeting.recording_consent:
+        await websocket.close(code=4403)
         return
     await websocket.accept()
     api_key = mistral_env.mistral_api_key
@@ -128,7 +139,9 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
                             {"type": "transcript", "text": live_transcript, "speaker_id": speaker_id}
                         )
                         if position % 3 == 0:
-                            last_hint = await _send_proactive_hint(websocket, meeting_id, user.id, last_hint)
+                            last_hint = await _send_proactive_hint(
+                                websocket, meeting_id, user.id, meeting.coaching_profile, last_hint
+                            )
                     elif kind == "transcription.done":
                         final_transcript = event.get("text") or live_transcript
                         updated = await set_meeting_transcript(meeting_id, user.id, final_transcript)

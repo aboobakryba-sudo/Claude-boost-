@@ -25,8 +25,20 @@ class _Store:
         meeting = self.meetings.get(meeting_id)
         return meeting if meeting is not None and meeting.owner_id == owner_id else None
 
-    async def create(self, title: str, owner_id: str) -> Meeting:
-        meeting = Meeting(title=title, owner_id=owner_id)
+    async def create(
+        self,
+        title: str,
+        owner_id: str,
+        *,
+        coaching_profile: str = "general",
+        consent_given: bool = False,
+    ) -> Meeting:
+        meeting = Meeting(
+            title=title,
+            owner_id=owner_id,
+            coaching_profile=coaching_profile,
+            recording_consent=consent_given,
+        )
         self.meetings[meeting.id] = meeting
         self.segments[meeting.id] = []
         self.messages[meeting.id] = []
@@ -34,6 +46,9 @@ class _Store:
 
     async def list_for_owner(self, owner_id: str) -> list[Meeting]:
         return [meeting for meeting in self.meetings.values() if meeting.owner_id == owner_id]
+
+    async def recent_for_owner(self, owner_id: str, *, limit: int = 4) -> list[Meeting]:
+        return await self.list_for_owner(owner_id)
 
     async def get(self, meeting_id: UUID, owner_id: str) -> Meeting | None:
         return self._meeting(meeting_id, owner_id)
@@ -44,6 +59,8 @@ class _Store:
         return MeetingResponse(
             id=meeting.id,
             title=meeting.title,
+            coaching_profile=meeting.coaching_profile,
+            recording_consent=meeting.recording_consent,
             status=meeting.status,
             transcript=meeting.transcript,
             summary=meeting.summary,
@@ -113,6 +130,14 @@ class _Store:
         self.messages[meeting_id].append(message)
         return message
 
+    async def delete(self, meeting_id: UUID, owner_id: str) -> bool:
+        if self._meeting(meeting_id, owner_id) is None:
+            return False
+        del self.meetings[meeting_id]
+        del self.segments[meeting_id]
+        del self.messages[meeting_id]
+        return True
+
     async def finalize(
         self, meeting_id: UUID, owner_id: str, *, summary: str, action_items: list[str]
     ) -> Meeting | None:
@@ -156,7 +181,11 @@ def _test_user(connection: HTTPConnection) -> UserPrincipal:
     return UserPrincipal(id=connection.headers.get("x-test-user", "user-a"))
 
 
-async def _agent(prompt: str) -> str:
+async def _no_documents() -> list[object]:
+    return []
+
+
+async def _agent(prompt: str, **kwargs: object) -> str:
     if "rapporteur" in prompt:
         return json.dumps({"summary": "Compte rendu synthétique", "action_items": ["Envoyer le compte rendu"]})
     return "Réponse du coach synthétique"
@@ -180,10 +209,15 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(collection, "create_meeting_record", store.create)
     monkeypatch.setattr(collection, "list_meeting_records", store.list_for_owner)
     monkeypatch.setattr(audio, "save_meeting_audio", store.save_audio)
+    monkeypatch.setattr(detail, "delete_meeting_record", store.delete)
     monkeypatch.setattr(chat, "add_chat_record", store.add_chat)
+    monkeypatch.setattr(chat, "list_recent_meeting_records", store.recent_for_owner)
+    monkeypatch.setattr(chat, "list_transcript_segments", store.list_segments)
+    monkeypatch.setattr(chat, "search_document_records", lambda *args, **kwargs: _no_documents())
     monkeypatch.setattr(chat, "run_coach_agent", _agent)
     monkeypatch.setattr(end, "add_chat_record", store.add_chat, raising=False)
     monkeypatch.setattr(end, "finalize_meeting_record", store.finalize)
+    monkeypatch.setattr(end, "list_transcript_segments", store.list_segments)
     monkeypatch.setattr(end, "run_coach_agent", _agent)
     monkeypatch.setattr(transcription, "add_chat_record", store.add_chat)
     monkeypatch.setattr(transcription, "add_transcript_segment", store.add_segment)
@@ -203,7 +237,10 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
     app.dependency_overrides[get_current_user] = _test_user
 
     with TestClient(app) as client:
-        created = client.post("/api/v1/meetings", json={"title": "Réunion synthetic"})
+        created = client.post(
+            "/api/v1/meetings",
+            json={"title": "Réunion synthétique", "coaching_profile": "management", "consent_given": True},
+        )
         assert created.status_code == 201
         meeting_id = created.json()["id"]
         owner = {"x-test-user": "user-a"}
@@ -230,7 +267,10 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
             "coach",
             "done",
         ]
-        assert events[3]["message"] == "Un point d’action semble apparaître. Confirme le responsable et l’échéance."
+        assert events[3]["kind"] == "action"
+        assert events[3]["message"].startswith("Un point d’action semble apparaître.")
+        assert created.json()["coaching_profile"] == "management"
+        assert created.json()["recording_consent"] is True
         assert events[-1]["text"] == "Transcription synthetic terminée"
 
         answered = client.post(
@@ -262,6 +302,19 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
             ):
                 pass
         assert disconnected.value.code == 4404
+
+        unconsented = client.post("/api/v1/meetings", json={"title": "Sans consentement"})
+        unconsented_id = unconsented.json()["id"]
+        with pytest.raises(WebSocketDisconnect) as refused:
+            with client.websocket_connect(
+                f"/api/v1/meetings/{unconsented_id}/transcription", headers=owner
+            ):
+                pass
+        assert refused.value.code == 4403
+
+        assert client.delete(f"/api/v1/meetings/{meeting_id}", headers=other).status_code == 404
+        assert client.delete(f"/api/v1/meetings/{meeting_id}", headers=owner).status_code == 204
+        assert client.get(f"/api/v1/meetings/{meeting_id}", headers=owner).status_code == 404
 
 
 def test_meeting_routes_reject_anonymous_http_requests(monkeypatch: pytest.MonkeyPatch) -> None:

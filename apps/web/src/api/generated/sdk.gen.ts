@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetApiV1MeetingsData, GetApiV1MeetingsMeetingIdAudioData, GetApiV1MeetingsMeetingIdAudioErrors, GetApiV1MeetingsMeetingIdAudioResponses, GetApiV1MeetingsMeetingIdData, GetApiV1MeetingsMeetingIdErrors, GetApiV1MeetingsMeetingIdResponses, GetApiV1MeetingsResponses, HealthData, HealthResponses, PostApiV1MeetingsData, PostApiV1MeetingsErrors, PostApiV1MeetingsMeetingIdAudioData, PostApiV1MeetingsMeetingIdAudioErrors, PostApiV1MeetingsMeetingIdAudioResponses, PostApiV1MeetingsMeetingIdChatData, PostApiV1MeetingsMeetingIdChatErrors, PostApiV1MeetingsMeetingIdChatResponses, PostApiV1MeetingsMeetingIdEndData, PostApiV1MeetingsMeetingIdEndErrors, PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsResponses } from './types.gen';
+import type { DeleteApiV1DocumentsDocumentIdData, DeleteApiV1DocumentsDocumentIdErrors, DeleteApiV1DocumentsDocumentIdResponses, DeleteApiV1MeetingsMeetingIdData, DeleteApiV1MeetingsMeetingIdErrors, DeleteApiV1MeetingsMeetingIdResponses, GetApiV1DocumentsData, GetApiV1DocumentsDocumentIdData, GetApiV1DocumentsDocumentIdErrors, GetApiV1DocumentsDocumentIdResponses, GetApiV1DocumentsResponses, GetApiV1MeetingsData, GetApiV1MeetingsMeetingIdAudioData, GetApiV1MeetingsMeetingIdAudioErrors, GetApiV1MeetingsMeetingIdAudioResponses, GetApiV1MeetingsMeetingIdData, GetApiV1MeetingsMeetingIdErrors, GetApiV1MeetingsMeetingIdResponses, GetApiV1MeetingsResponses, HealthData, HealthResponses, PostApiV1DocumentsData, PostApiV1DocumentsErrors, PostApiV1DocumentsResponses, PostApiV1DocumentsSearchData, PostApiV1DocumentsSearchErrors, PostApiV1DocumentsSearchResponses, PostApiV1MeetingsData, PostApiV1MeetingsErrors, PostApiV1MeetingsMeetingIdAudioData, PostApiV1MeetingsMeetingIdAudioErrors, PostApiV1MeetingsMeetingIdAudioResponses, PostApiV1MeetingsMeetingIdChatData, PostApiV1MeetingsMeetingIdChatErrors, PostApiV1MeetingsMeetingIdChatResponses, PostApiV1MeetingsMeetingIdEndData, PostApiV1MeetingsMeetingIdEndErrors, PostApiV1MeetingsMeetingIdEndResponses, PostApiV1MeetingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -27,6 +27,45 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
 
 /**
+ * List Documents
+ */
+export const getApiV1Documents = <ThrowOnError extends boolean = false>(options?: Options<GetApiV1DocumentsData, ThrowOnError>): RequestResult<GetApiV1DocumentsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetApiV1DocumentsResponses, unknown, ThrowOnError>({ url: '/api/v1/documents', ...options });
+
+/**
+ * Create Document
+ */
+export const postApiV1Documents = <ThrowOnError extends boolean = false>(options: Options<PostApiV1DocumentsData, ThrowOnError>): RequestResult<PostApiV1DocumentsResponses, PostApiV1DocumentsErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1DocumentsResponses, PostApiV1DocumentsErrors, ThrowOnError>({
+    url: '/api/v1/documents',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Search Documents
+ */
+export const postApiV1DocumentsSearch = <ThrowOnError extends boolean = false>(options: Options<PostApiV1DocumentsSearchData, ThrowOnError>): RequestResult<PostApiV1DocumentsSearchResponses, PostApiV1DocumentsSearchErrors, ThrowOnError> => (options.client ?? client).post<PostApiV1DocumentsSearchResponses, PostApiV1DocumentsSearchErrors, ThrowOnError>({
+    url: '/api/v1/documents/search',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Document
+ */
+export const deleteApiV1DocumentsDocumentId = <ThrowOnError extends boolean = false>(options: Options<DeleteApiV1DocumentsDocumentIdData, ThrowOnError>): RequestResult<DeleteApiV1DocumentsDocumentIdResponses, DeleteApiV1DocumentsDocumentIdErrors, ThrowOnError> => (options.client ?? client).delete<DeleteApiV1DocumentsDocumentIdResponses, DeleteApiV1DocumentsDocumentIdErrors, ThrowOnError>({ url: '/api/v1/documents/{document_id}', ...options });
+
+/**
+ * Get Document
+ */
+export const getApiV1DocumentsDocumentId = <ThrowOnError extends boolean = false>(options: Options<GetApiV1DocumentsDocumentIdData, ThrowOnError>): RequestResult<GetApiV1DocumentsDocumentIdResponses, GetApiV1DocumentsDocumentIdErrors, ThrowOnError> => (options.client ?? client).get<GetApiV1DocumentsDocumentIdResponses, GetApiV1DocumentsDocumentIdErrors, ThrowOnError>({ url: '/api/v1/documents/{document_id}', ...options });
+
+/**
  * List Meetings
  */
 export const getApiV1Meetings = <ThrowOnError extends boolean = false>(options?: Options<GetApiV1MeetingsData, ThrowOnError>): RequestResult<GetApiV1MeetingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetApiV1MeetingsResponses, unknown, ThrowOnError>({ url: '/api/v1/meetings', ...options });
@@ -42,6 +81,11 @@ export const postApiV1Meetings = <ThrowOnError extends boolean = false>(options:
         ...options.headers
     }
 });
+
+/**
+ * Delete Meeting
+ */
+export const deleteApiV1MeetingsMeetingId = <ThrowOnError extends boolean = false>(options: Options<DeleteApiV1MeetingsMeetingIdData, ThrowOnError>): RequestResult<DeleteApiV1MeetingsMeetingIdResponses, DeleteApiV1MeetingsMeetingIdErrors, ThrowOnError> => (options.client ?? client).delete<DeleteApiV1MeetingsMeetingIdResponses, DeleteApiV1MeetingsMeetingIdErrors, ThrowOnError>({ url: '/api/v1/meetings/{meeting_id}', ...options });
 
 /**
  * Get Meeting

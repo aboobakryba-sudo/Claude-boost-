@@ -24,7 +24,7 @@ def _app():
 
 async def _clean_database() -> None:
     async with get_session_maker()() as session:
-        for table in ("chat_messages", "transcript_segments", "meetings"):
+        for table in ("documents", "chat_messages", "transcript_segments", "meetings"):
             await session.execute(text(f"DELETE FROM {table}"))
         await session.commit()
     await dispose_engine()
@@ -87,5 +87,28 @@ async def test_meeting_api_isolates_users_with_postgres() -> None:
             assert other_created.status_code == 201
             assert (await client.get("/api/v1/meetings", headers=other)).json()[0]["id"] == other_created.json()["id"]
             assert [item["id"] for item in (await client.get("/api/v1/meetings", headers=owner)).json()] == [meeting_id]
+
+            document = await client.post(
+                "/api/v1/documents",
+                json={"name": "Planning QHSE", "content": "Le planning de sécurité ferroviaire est validé."},
+                headers=owner,
+            )
+            assert document.status_code == 201
+            document_id = document.json()["id"]
+            search = await client.post(
+                "/api/v1/documents/search", json={"query": "sécurité planning"}, headers=owner
+            )
+            assert search.status_code == 200
+            assert [item["document_id"] for item in search.json()] == [document_id]
+            assert (await client.post(
+                "/api/v1/documents/search", json={"query": "sécurité"}, headers=other
+            )).json() == []
+            assert (await client.get(f"/api/v1/documents/{document_id}", headers=other)).status_code == 404
+            assert (await client.delete(f"/api/v1/documents/{document_id}", headers=other)).status_code == 404
+            assert (await client.delete(f"/api/v1/documents/{document_id}", headers=owner)).status_code == 204
+            assert (await client.get(f"/api/v1/documents/{document_id}", headers=owner)).status_code == 404
+
+            assert (await client.delete(f"/api/v1/meetings/{meeting_id}", headers=owner)).status_code == 204
+            assert (await client.get(f"/api/v1/meetings/{meeting_id}", headers=owner)).status_code == 404
     finally:
         await _clean_database()

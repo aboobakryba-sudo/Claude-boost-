@@ -1,6 +1,8 @@
+import json
 from uuid import uuid4
 
-from api.coaching import proactive_coaching
+from api.coaching import COACHING_PROFILES, generate_suggestion, local_report_payload, proactive_coaching
+from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
 
 
@@ -28,7 +30,9 @@ def test_proactive_coaching_detects_a_dominant_speaker() -> None:
         _segment("Réponse brève", "b", 4),
     ]
 
-    assert proactive_coaching(segments) == "La prise de parole est très concentrée. Invite un autre participant à réagir."
+    suggestion = proactive_coaching(segments)
+    assert suggestion is not None
+    assert suggestion.startswith("La prise de parole est très concentrée.")
 
 
 def test_proactive_coaching_detects_an_action_point() -> None:
@@ -38,7 +42,9 @@ def test_proactive_coaching_detects_an_action_point() -> None:
         _segment("D’accord", "c", 2),
     ]
 
-    assert proactive_coaching(segments) == "Un point d’action semble apparaître. Confirme le responsable et l’échéance."
+    suggestion = proactive_coaching(segments)
+    assert suggestion is not None
+    assert suggestion.startswith("Un point d’action semble apparaître.")
 
 
 def test_proactive_coaching_detects_a_long_monologue() -> None:
@@ -48,4 +54,70 @@ def test_proactive_coaching_detects_a_long_monologue() -> None:
         _segment("Encore", "a", 2),
     ]
 
-    assert proactive_coaching(segments) == "Un long monologue est en cours. Propose une pause ou une question au groupe."
+    suggestion = proactive_coaching(segments)
+    assert suggestion is not None
+    assert suggestion.startswith("Un long monologue est en cours.")
+
+
+def test_contradiction_and_objection_are_distinct_signals() -> None:
+    contradiction = generate_suggestion(
+        [
+            _segment("Nous sommes d’accord sur le planning", "a", 0),
+            _segment("Je note", "b", 1),
+            _segment("Je ne suis pas d’accord sur le planning", "c", 2),
+        ],
+        "negotiation",
+    )
+    assert contradiction is not None
+    assert contradiction.kind == "contradiction"
+    assert "intérêt commun" in contradiction.text
+
+    objection = generate_suggestion(
+        [
+            _segment("Je note", "a", 0),
+            _segment("Je réfléchis", "b", 1),
+            _segment("Mais ce risque est trop élevé", "c", 2),
+        ]
+    )
+    assert objection is not None
+    assert objection.kind == "objection"
+
+
+def test_response_suggestion_uses_the_selected_profile() -> None:
+    suggestion = generate_suggestion(
+        [
+            _segment("Je note", "a", 0),
+            _segment("Je réfléchis", "b", 1),
+            _segment("Pouvez-vous clarifier le planning ?", "c", 2),
+        ],
+        "qhse",
+    )
+
+    assert suggestion is not None
+    assert suggestion.kind == "response"
+    assert "QHSE" in suggestion.text
+
+
+def test_all_requested_profiles_are_available() -> None:
+    assert set(COACHING_PROFILES) == {
+        "general",
+        "qhse",
+        "rail",
+        "management",
+        "negotiation",
+        "interview",
+        "training",
+    }
+
+
+def test_local_report_uses_transcript_and_action_segments() -> None:
+    meeting = Meeting(
+        owner_id="user-a",
+        title="Réunion",
+        coaching_profile="rail",
+        transcript="Nous devons définir une action pour la sécurité.",
+    )
+    payload = json.loads(local_report_payload(meeting, [_segment("Définir une action", "a", 0)]))
+
+    assert payload["summary"].startswith("Compte rendu local (règles), profil rail.")
+    assert payload["action_items"] == ["Définir une action"]

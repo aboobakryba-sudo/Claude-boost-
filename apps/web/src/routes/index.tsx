@@ -3,26 +3,46 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import {
+  deleteApiV1MeetingsMeetingId,
   getApiV1Meetings,
   getApiV1MeetingsMeetingId,
   postApiV1Meetings,
   postApiV1MeetingsMeetingIdChat,
   postApiV1MeetingsMeetingIdEnd,
 } from "@/api/generated";
-import type { MeetingResponse } from "@/api/generated";
+import type { MeetingCreate, MeetingResponse } from "@/api/generated";
 import { unwrap } from "@/api/unwrap";
 import { meetingAudioUrl, webSocketUrl } from "@/api/urls";
+import { DocumentsPanel } from "@/components/documents-panel";
+import { ProactiveCoaching } from "@/components/proactive-coaching";
+import type { ProactiveSuggestion } from "@/components/proactive-coaching";
 
 type Capture = {
   stop: () => Promise<Blob>;
 };
 
+type CoachingProfile = NonNullable<MeetingCreate["coaching_profile"]>;
+
+const PROFILE_OPTIONS: { value: CoachingProfile; label: string }[] = [
+  { value: "general", label: "Général" },
+  { value: "qhse", label: "QHSE" },
+  { value: "rail", label: "Expertise ferroviaire" },
+  { value: "management", label: "Management" },
+  { value: "negotiation", label: "Négociation" },
+  { value: "interview", label: "Entretien professionnel" },
+  { value: "training", label: "Formation" },
+];
+
+const isCoachingProfile = (value: string | undefined): value is CoachingProfile =>
+  PROFILE_OPTIONS.some((option) => option.value === value);
+
 const MeetingCoachPage = () => {
   const [meetings, setMeetings] = useState<MeetingResponse[]>([]);
   const [current, setCurrent] = useState<MeetingResponse | null>(null);
   const [title, setTitle] = useState("Réunion");
+  const [profile, setProfile] = useState<CoachingProfile>("general");
   const [transcript, setTranscript] = useState("");
-  const [proactive, setProactive] = useState<string[]>([]);
+  const [proactive, setProactive] = useState<ProactiveSuggestion[]>([]);
   const [message, setMessage] = useState("");
   const [recording, setRecording] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -43,6 +63,7 @@ const MeetingCoachPage = () => {
       );
       setCurrent(meeting);
       setTranscript(meeting.transcript);
+      setProfile(isCoachingProfile(meeting.coaching_profile) ? meeting.coaching_profile : "general");
       setProactive([]);
       setError(null);
     } catch (reason) {
@@ -62,11 +83,22 @@ const MeetingCoachPage = () => {
     const recorder = new MediaRecorder(stream);
 
     socket.onmessage = (event) => {
-      const data = JSON.parse(String(event.data)) as { type: string; text?: string; message?: string };
+      const data = JSON.parse(String(event.data)) as {
+        type: string;
+        text?: string;
+        message?: string;
+        kind?: string;
+      };
       if (data.type === "transcript" || data.type === "done") {
         setTranscript(data.text ?? "");
-      } else if (data.type === "coach" && data.message) {
-        setProactive((current) => [...current, data.message ?? ""]);
+      } else if (data.type === "coach") {
+        const text = data.text ?? data.message;
+        if (text) {
+          setProactive((current) => [
+            ...current,
+            { kind: data.kind ?? "speaking", text },
+          ].slice(-6));
+        }
       } else if (data.type === "error") {
         setError(data.message ?? "Transcription impossible");
       }
@@ -118,7 +150,12 @@ const MeetingCoachPage = () => {
     setBusy(true);
     setError(null);
     try {
-      const meeting = await unwrap(postApiV1Meetings({ body: { title }, throwOnError: true }));
+      const meeting = await unwrap(
+        postApiV1Meetings({
+          body: { title, coaching_profile: profile, consent_given: consent },
+          throwOnError: true,
+        }),
+      );
       setCurrent(meeting);
       setTranscript("");
       setProactive([]);
@@ -169,6 +206,29 @@ const MeetingCoachPage = () => {
     }
   };
 
+  const deleteCurrentMeeting = async () => {
+    if (!current || !window.confirm("Supprimer cette réunion, son transcript et son audio ?")) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteApiV1MeetingsMeetingId({
+        path: { meeting_id: current.id },
+        throwOnError: true,
+      });
+      setMeetings((items) => items.filter((item) => item.id !== current.id));
+      setCurrent(null);
+      setTranscript("");
+      setProactive([]);
+      setRecording(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Suppression impossible");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const sendMessage = async (event: FormEvent) => {
     event.preventDefault();
     if (!current || message.trim() === "") {
@@ -197,19 +257,21 @@ const MeetingCoachPage = () => {
   };
 
   return (
-    <main className="mx-auto flex min-h-full max-w-6xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-full max-w-7xl flex-col gap-4 p-4 sm:gap-6 sm:p-6">
       <header>
-        <h1 className="text-3xl font-semibold">Meeting Coach</h1>
-        <p className="text-sm text-gray-600">Transcription live, coaching et compte rendu de réunion.</p>
-        <p className="mt-2 text-sm text-gray-500">
-          Teams/Meet : mode d’écoute planifié, non activé. Chaque participant doit consentir individuellement.
+        <h1 className="text-2xl font-semibold sm:text-3xl">Meeting Coach</h1>
+        <p className="mt-1 text-sm text-gray-600">
+          Micro, transcription française, coaching discret et compte rendu.
+        </p>
+        <p className="mt-2 text-xs text-gray-500">
+          Enregistrement avec accord et échanges limités à votre compte.
         </p>
       </header>
 
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
 
-      <div className="grid gap-6 md:grid-cols-[280px_1fr]">
-        <section className="flex flex-col gap-4">
+      <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
+        <aside className="flex min-w-0 flex-col gap-4">
           <form onSubmit={startMeeting} className="flex flex-col gap-2">
             <label htmlFor="meeting-title" className="text-sm font-medium">
               Nouvelle réunion
@@ -220,6 +282,21 @@ const MeetingCoachPage = () => {
               onChange={(event) => setTitle(event.target.value)}
               className="rounded border p-2"
             />
+            <label htmlFor="coaching-profile" className="text-sm font-medium">
+              Profil de coaching
+            </label>
+            <select
+              id="coaching-profile"
+              value={profile}
+              onChange={(event) => setProfile(event.target.value as CoachingProfile)}
+              className="rounded border p-2"
+            >
+              {PROFILE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
             <label className="flex items-start gap-2 text-sm text-gray-700">
               <input
                 type="checkbox"
@@ -238,9 +315,9 @@ const MeetingCoachPage = () => {
             </button>
           </form>
 
-          <div>
-            <h2 className="mb-2 text-sm font-medium">Réunions</h2>
-            <ul className="flex flex-col gap-1">
+          <section>
+            <h2 className="mb-2 text-sm font-medium">Historique des réunions</h2>
+            <ul className="flex max-h-64 flex-col gap-1 overflow-auto">
               {meetings.map((meeting) => (
                 <li key={meeting.id}>
                   <button
@@ -249,30 +326,45 @@ const MeetingCoachPage = () => {
                     className="w-full rounded border p-2 text-left text-sm hover:bg-gray-50"
                   >
                     <span className="font-medium">{meeting.title}</span>
-                    <span className="ml-2 text-gray-500">{meeting.status}</span>
+                    <span className="ml-2 text-xs text-gray-500">{meeting.status}</span>
+                    <span className="mt-1 block text-xs text-gray-500">{meeting.coaching_profile}</span>
                   </button>
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
+          </section>
 
-        <section className="flex flex-col gap-4">
+          <DocumentsPanel />
+        </aside>
+
+        <section className="flex min-w-0 flex-col gap-4">
           {current ? (
             <>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-xl font-semibold">{current.title}</h2>
-                  <p className="text-sm text-gray-500">{current.status}</p>
+                  <p className="text-sm text-gray-500">
+                    {current.status} · {current.coaching_profile}
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={endMeeting}
-                  disabled={busy || current.status === "ended"}
-                  className="rounded border px-3 py-2 text-sm disabled:opacity-50"
-                >
-                  {recording ? "Arrêter et générer le compte rendu" : "Générer le compte rendu"}
-                </button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={endMeeting}
+                    disabled={busy || current.status === "ended"}
+                    className="rounded border px-3 py-2 text-sm disabled:opacity-50"
+                  >
+                    {recording ? "Arrêter et générer le compte rendu" : "Générer le compte rendu"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={deleteCurrentMeeting}
+                    disabled={busy}
+                    className="rounded border px-3 py-2 text-sm text-red-700 disabled:opacity-50"
+                  >
+                    Supprimer
+                  </button>
+                </div>
               </div>
 
               {current.audio_available ? (
@@ -282,24 +374,16 @@ const MeetingCoachPage = () => {
               ) : null}
 
               <div>
-                <h3 className="mb-1 text-sm font-medium">Transcript live</h3>
-                <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-gray-50 p-3 text-sm">
+                <h3 className="mb-1 text-sm font-medium">Transcription en direct</h3>
+                <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-gray-50 p-3 text-sm">
                   {transcript || "L’audio transcrit apparaîtra ici."}
                 </pre>
               </div>
 
+              <ProactiveCoaching suggestions={proactive} />
+
               <div>
                 <h3 className="mb-1 text-sm font-medium">Coach</h3>
-                {proactive.length > 0 ? (
-                  <div className="mb-2 flex flex-col gap-2 rounded bg-blue-50 p-3" aria-live="polite">
-                    {proactive.map((hint, index) => (
-                      <p key={`${index}-${hint}`} className="text-sm text-blue-900">
-                        <span className="font-medium">Coach proactif : </span>
-                        {hint}
-                      </p>
-                    ))}
-                  </div>
-                ) : null}
                 <div className="flex max-h-56 flex-col gap-2 overflow-auto rounded border p-3">
                   {(current.messages ?? []).map((entry) => (
                     <p key={entry.id} className="text-sm">
@@ -308,12 +392,12 @@ const MeetingCoachPage = () => {
                     </p>
                   ))}
                 </div>
-                <form onSubmit={sendMessage} className="mt-2 flex gap-2">
+                <form onSubmit={sendMessage} className="mt-2 flex flex-col gap-2 sm:flex-row">
                   <input
                     value={message}
                     onChange={(event) => setMessage(event.target.value)}
-                    placeholder="Posez une question sur la réunion ou sur un sujet…"
-                    className="flex-1 rounded border p-2 text-sm"
+                    placeholder="Posez une question sur la réunion ou vos documents…"
+                    className="min-w-0 flex-1 rounded border p-2 text-sm"
                   />
                   <button type="submit" disabled={busy} className="rounded bg-black px-3 py-2 text-sm text-white disabled:opacity-50">
                     Envoyer
@@ -324,13 +408,13 @@ const MeetingCoachPage = () => {
               {current.summary ? (
                 <div>
                   <h3 className="mb-1 text-sm font-medium">Compte rendu</h3>
-                  <pre className="whitespace-pre-wrap rounded bg-gray-50 p-3 text-sm">{current.summary}</pre>
+                  <pre className="whitespace-pre-wrap break-words rounded bg-gray-50 p-3 text-sm">{current.summary}</pre>
                 </div>
               ) : null}
 
               {(current.action_items?.length ?? 0) > 0 ? (
                 <div>
-                  <h3 className="mb-1 text-sm font-medium">Actions</h3>
+                  <h3 className="mb-1 text-sm font-medium">Plan d’action</h3>
                   <ul className="list-disc pl-5 text-sm">
                     {current.action_items?.map((item) => <li key={item}>{item}</li>)}
                   </ul>
@@ -338,7 +422,7 @@ const MeetingCoachPage = () => {
               ) : null}
             </>
           ) : (
-            <p className="text-sm text-gray-500">Démarrez une réunion ou sélectionnez-en une.</p>
+            <p className="text-sm text-gray-500">Démarrez une réunion ou sélectionnez-en une dans l’historique.</p>
           )}
         </section>
       </div>

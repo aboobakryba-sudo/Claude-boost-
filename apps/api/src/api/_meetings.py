@@ -1,18 +1,24 @@
 import json
+from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import UUID
 
+from api.coaching import CoachingProfile
 from db import get_session_maker
 from db.models.chat_message import ChatMessage
 from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
 from pydantic import BaseModel, Field
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
+from utils.mistral import caller_credentials_installed, mistral_credential_configured
 
 
 class MeetingCreate(BaseModel):
     title: str = Field(default="Réunion", max_length=200)
+    coaching_profile: CoachingProfile = "general"
+    consent_given: bool = False
 
 
 class ChatRequest(BaseModel):
@@ -33,6 +39,8 @@ class ChatMessageResponse(BaseModel):
 class MeetingResponse(BaseModel):
     id: UUID
     title: str
+    coaching_profile: str = "general"
+    recording_consent: bool = False
     status: str
     transcript: str
     summary: str | None = None
@@ -50,9 +58,21 @@ async def _owned_meeting(session: AsyncSession, meeting_id: UUID, owner_id: str)
     return result.scalar_one_or_none()
 
 
-async def create_meeting_record(title: str, owner_id: str) -> Meeting:
+async def create_meeting_record(
+    title: str,
+    owner_id: str,
+    *,
+    coaching_profile: CoachingProfile = "general",
+    consent_given: bool = False,
+) -> Meeting:
     async with get_session_maker()() as session:
-        meeting = Meeting(title=title, owner_id=owner_id)
+        meeting = Meeting(
+            title=title,
+            owner_id=owner_id,
+            coaching_profile=coaching_profile,
+            recording_consent=consent_given,
+            consent_given_at=datetime.now(timezone.utc) if consent_given else None,
+        )
         session.add(meeting)
         await session.commit()
         await session.refresh(meeting)
@@ -70,6 +90,29 @@ async def list_meeting_records(owner_id: str) -> list[Meeting]:
 async def get_meeting_record(meeting_id: UUID, owner_id: str) -> Meeting | None:
     async with get_session_maker()() as session:
         return await _owned_meeting(session, meeting_id, owner_id)
+
+
+async def list_recent_meeting_records(owner_id: str, *, limit: int = 4) -> list[Meeting]:
+    async with get_session_maker()() as session:
+        result = await session.execute(
+            select(Meeting)
+            .where(col(Meeting.owner_id) == owner_id)
+            .order_by(col(Meeting.created_at).desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+
+async def delete_meeting_record(meeting_id: UUID, owner_id: str) -> bool:
+    async with get_session_maker()() as session:
+        meeting = await _owned_meeting(session, meeting_id, owner_id)
+        if meeting is None:
+            return False
+        await session.execute(delete(ChatMessage).where(col(ChatMessage.meeting_id) == meeting_id))
+        await session.execute(delete(TranscriptSegment).where(col(TranscriptSegment.meeting_id) == meeting_id))
+        await session.delete(meeting)
+        await session.commit()
+        return True
 
 
 async def set_meeting_transcript(meeting_id: UUID, owner_id: str, transcript: str) -> Meeting | None:
@@ -184,6 +227,8 @@ async def meeting_to_response(meeting: Meeting, owner_id: str) -> MeetingRespons
     return MeetingResponse(
         id=meeting.id,
         title=meeting.title,
+        coaching_profile=meeting.coaching_profile,
+        recording_consent=meeting.recording_consent,
         status=meeting.status,
         transcript=meeting.transcript,
         summary=meeting.summary,
@@ -198,7 +243,9 @@ async def meeting_to_response(meeting: Meeting, owner_id: str) -> MeetingRespons
     )
 
 
-async def run_coach_agent(prompt: str) -> str:
+async def run_coach_agent(prompt: str, *, fallback: Callable[[], str] | None = None) -> str:
+    if fallback is not None and not mistral_credential_configured() and not caller_credentials_installed():
+        return fallback()
     from agent.main import agent
 
     result = await agent.run(prompt)
