@@ -10,9 +10,10 @@ import {
   postApiV1MeetingsMeetingIdChat,
   postApiV1MeetingsMeetingIdEnd,
 } from "@/api/generated";
-import type { MeetingCreate, MeetingResponse } from "@/api/generated";
+import type { AssessmentResponse, MeetingCreate, MeetingResponse } from "@/api/generated";
 import { unwrap } from "@/api/unwrap";
 import { meetingAudioUrl, webSocketUrl } from "@/api/urls";
+import { AssessmentView } from "@/components/assessment";
 import { DocumentsPanel } from "@/components/documents-panel";
 import { ProactiveCoaching } from "@/components/proactive-coaching";
 import type { ProactiveSuggestion } from "@/components/proactive-coaching";
@@ -88,6 +89,9 @@ const MeetingCoachPage = () => {
         text?: string;
         message?: string;
         kind?: string;
+        source?: string;
+        fallback?: boolean;
+        assessment?: AssessmentResponse | null;
       };
       if (data.type === "transcript" || data.type === "done") {
         setTranscript(data.text ?? "");
@@ -96,7 +100,13 @@ const MeetingCoachPage = () => {
         if (text) {
           setProactive((current) => [
             ...current,
-            { kind: data.kind ?? "speaking", text },
+            {
+              kind: data.kind ?? "speaking",
+              text,
+              source: data.source,
+              fallback: data.fallback,
+              assessment: data.assessment,
+            },
           ].slice(-6));
         }
       } else if (data.type === "error") {
@@ -404,6 +414,8 @@ const MeetingCoachPage = () => {
                   </button>
                 </form>
               </div>
+
+              {current.assessment ? <AssessmentView assessment={current.assessment} /> : null}
 
               {current.summary ? (
                 <div>

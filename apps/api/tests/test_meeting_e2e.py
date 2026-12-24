@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from api._meetings import ChatMessageResponse, MeetingResponse
 from api.auth import UserPrincipal, get_current_user
+from api.coaching import CoachingSuggestion, generate_suggestion
 from db.models.chat_message import ChatMessage
 from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
@@ -191,6 +192,12 @@ async def _agent(prompt: str, **kwargs: object) -> str:
     return "Réponse du coach synthétique"
 
 
+async def _local_live_suggestion(
+    segments: list[TranscriptSegment], profile: str
+) -> CoachingSuggestion | None:
+    return generate_suggestion(segments, profile)
+
+
 def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
     app = build_app()
     store = _Store()
@@ -223,6 +230,7 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(transcription, "add_transcript_segment", store.add_segment)
     monkeypatch.setattr(transcription, "set_meeting_transcript", store.set_transcript)
     monkeypatch.setattr(transcription, "list_transcript_segments", store.list_segments)
+    monkeypatch.setattr(transcription, "generate_live_suggestion", _local_live_suggestion)
     monkeypatch.setattr(transcription.mistral_env, "mistral_api_key", "test-key")
 
     upstream = _Upstream(
@@ -268,6 +276,8 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
             "done",
         ]
         assert events[3]["kind"] == "action"
+        assert events[3]["source"] == "local_rules"
+        assert events[3]["fallback"] is True
         assert events[3]["message"].startswith("Un point d’action semble apparaître.")
         assert created.json()["coaching_profile"] == "management"
         assert created.json()["recording_consent"] is True

@@ -16,8 +16,10 @@ Pour l’API :
 
 - `DATABASE_URL` : URL Postgres/Neon au format `postgresql+asyncpg://...`.
 - `CORS_ORIGIN` : origine du frontend, par exemple `https://meeting-coach-web.onrender.com`. Plusieurs origines peuvent être séparées par des virgules. Les cookies sont autorisés avec cette liste.
-- `MISTRAL_API_KEY` : nécessaire pour Voxtral et l’agent externe ; ne jamais la mettre dans le frontend. Sans clé, le coaching local par règles reste disponible.
-- `TAVILY_CREDENTIALS_NAME` : vide pour désactiver la recherche web. La recherche dans les documents TXT/Markdown importés est locale.
+- `MISTRAL_API_KEY` : nécessaire pour Voxtral et, si `COACH_LLM_PROVIDERS` est vide, pour l’agent Mistral externe ; ne jamais la mettre dans le frontend. Sans clé, le coaching local par règles reste disponible mais la transcription temps réel ne l’est pas.
+- `COACH_LLM_PROVIDERS` : liste JSON ordonnée de fournisseurs LLM. `[]` désactive les appels externes ; une variable non renseignée conserve le comportement Mistral automatique. Chaque fournisseur OpenAI-compatible utilise `base_url`, `model` et optionnellement `api_key_env` (nom de la variable secrète, jamais sa valeur). Voir l’exemple dans `README.md` pour OmniRoute ou un serveur local.
+- `COACH_LLM_TIMEOUT_SECONDS` et `COACH_LLM_MAX_TOKENS` : timeout et taille de réponse du coach, avec des bornes de sécurité.
+- `TAVILY_CREDENTIALS_NAME` : vide pour désactiver la recherche web. La recherche dans les documents importés est locale.
 - Le gateway d’authentification doit fournir le jeton d’appelant et permettre la résolution de `/v1/users/me`. Sans cette identité vérifiable, les routes de réunion et de documents refusent l’accès ; ne pas contourner ce refus avec un en-tête utilisateur forgeable.
 
 Pour le frontend, au moment du build :
@@ -26,6 +28,12 @@ Pour le frontend, au moment du build :
 - `APP_NAME=Meeting Coach`.
 
 Le client HTTP utilise cette origine avec `credentials: "include"`. Les URL audio et les URL WebSocket sont construites depuis la même origine ; HTTPS devient automatiquement `wss`. Une URL same-origin reste utilisable derrière un reverse proxy qui route `/api` vers l’API.
+
+## Documents et évaluation QHSE/ferroviaire
+
+L’API accepte les imports PDF, DOCX, PPTX, TXT et Markdown jusqu’à 10 Mo via `POST /api/v1/documents/upload`. L’extraction est locale et conserve les localisations de page, paragraphe, tableau ou slide pour les références. Les documents restent filtrés par `owner_id` dans la recherche, la lecture et la suppression.
+
+Pour les profils `qhse` et `rail`, le chat et le compte rendu comportent les sections faits établis, exigences réglementaires, hypothèses et recommandations. Une exigence non sourcée doit rester marquée non vérifiée ; le transcript seul ne suffit pas à établir une obligation réglementaire.
 
 ## Migrations et confidentialité
 

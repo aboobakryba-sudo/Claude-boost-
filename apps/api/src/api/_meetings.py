@@ -1,9 +1,22 @@
+import asyncio
 import json
+import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import UUID
 
-from api.coaching import CoachingProfile
+from api._documents import DocumentReference
+from api.coaching import (
+    ASSESSMENT_PROFILES,
+    ASSESSMENT_SECTIONS,
+    CoachingProfile,
+    CoachingSuggestion,
+    generate_suggestion,
+    live_coaching_prompt,
+    local_assessment_payload,
+    parse_live_suggestion,
+)
+from api.llm import CoachResult, run_llm, run_llm_with_fallback
 from db import get_session_maker
 from db.models.chat_message import ChatMessage
 from db.models.meeting import Meeting
@@ -12,7 +25,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
-from utils.mistral import caller_credentials_installed, mistral_credential_configured
+from env.coaching import env as coaching_env
 
 
 class MeetingCreate(BaseModel):
@@ -25,8 +38,17 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class AssessmentResponse(BaseModel):
+    facts: list[str] = Field(default_factory=list)
+    requirements: list[str] = Field(default_factory=list)
+    hypotheses: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+
+
 class ChatResponse(BaseModel):
     content: str
+    sources: list[DocumentReference] = Field(default_factory=list)
+    assessment: AssessmentResponse | None = None
 
 
 class ChatMessageResponse(BaseModel):
@@ -45,6 +67,7 @@ class MeetingResponse(BaseModel):
     transcript: str
     summary: str | None = None
     action_items: list[str] = Field(default_factory=list)
+    assessment: AssessmentResponse | None = None
     audio_available: bool = False
     messages: list[ChatMessageResponse] = Field(default_factory=list)
     created_at: datetime
@@ -213,6 +236,27 @@ async def finalize_meeting_record(
         return meeting
 
 
+def parse_assessment_markdown(content: str | None, profile: str) -> AssessmentResponse | None:
+    if not content or profile not in ASSESSMENT_PROFILES:
+        return None
+    values: dict[str, list[str]] = {}
+    for key, heading in ASSESSMENT_SECTIONS:
+        match = re.search(
+            rf"^#{{1,6}}\s+{re.escape(heading)}\s*$(.*?)(?=^#{{1,6}}\s+|\Z)",
+            content,
+            flags=re.IGNORECASE | re.MULTILINE | re.DOTALL,
+        )
+        if match is None:
+            return None
+        items = []
+        for line in match.group(1).splitlines():
+            item = line.strip().lstrip("-•*").strip()
+            if item:
+                items.append(item)
+        values[key] = items
+    return AssessmentResponse(**values)
+
+
 async def meeting_to_response(meeting: Meeting, owner_id: str) -> MeetingResponse:
     if meeting.owner_id != owner_id:
         raise PermissionError("Meeting owner mismatch")
@@ -233,6 +277,7 @@ async def meeting_to_response(meeting: Meeting, owner_id: str) -> MeetingRespons
         transcript=meeting.transcript,
         summary=meeting.summary,
         action_items=meeting.action_items,
+        assessment=parse_assessment_markdown(meeting.summary, meeting.coaching_profile),
         audio_available=meeting.audio_data is not None,
         messages=[
             ChatMessageResponse(id=message.id, role=message.role, content=message.content, created_at=message.created_at)
@@ -243,15 +288,41 @@ async def meeting_to_response(meeting: Meeting, owner_id: str) -> MeetingRespons
     )
 
 
-async def run_coach_agent(prompt: str, *, fallback: Callable[[], str] | None = None) -> str:
-    if fallback is not None and not mistral_credential_configured() and not caller_credentials_installed():
-        return fallback()
-    from agent.main import agent
+async def run_coach_agent_result(
+    prompt: str, *, fallback: Callable[[], str] | None = None
+) -> CoachResult:
+    return await run_llm_with_fallback(prompt, fallback)
 
-    result = await agent.run(prompt)
-    if result.text is None:
-        raise RuntimeError("Coach returned no content")
-    return result.text
+
+async def run_coach_agent(prompt: str, *, fallback: Callable[[], str] | None = None) -> str:
+    result = await run_coach_agent_result(prompt, fallback=fallback)
+    return result.content
+
+
+async def generate_live_suggestion(
+    segments: list[TranscriptSegment], profile: str
+) -> CoachingSuggestion | None:
+    try:
+        result = await asyncio.wait_for(
+            run_llm(live_coaching_prompt(segments, profile)),
+            timeout=coaching_env.coach_llm_timeout_seconds,
+        )
+        return parse_live_suggestion(
+            result.content,
+            result.provider,
+            require_assessment=profile in ASSESSMENT_PROFILES,
+        )
+    except Exception:
+        fallback = generate_suggestion(segments, profile)
+        if fallback is None:
+            return None
+        return CoachingSuggestion(
+            kind=fallback.kind,
+            text=fallback.text,
+            source="local_rules",
+            fallback=True,
+            assessment=local_assessment_payload(profile, segments),
+        )
 
 
 def parse_coach_summary(raw: str) -> tuple[str, list[str]]:

@@ -1,6 +1,55 @@
 {
   "components": {
     "schemas": {
+      "AssessmentResponse": {
+        "properties": {
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "hypotheses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "recommendations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommendations",
+            "type": "array"
+          },
+          "requirements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Requirements",
+            "type": "array"
+          }
+        },
+        "title": "AssessmentResponse",
+        "type": "object"
+      },
+      "Body_post_api_v1_documents_upload": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_post_api_v1_documents_upload",
+        "type": "object"
+      },
       "ChatMessageResponse": {
         "properties": {
           "content": {
@@ -48,9 +97,26 @@
       },
       "ChatResponse": {
         "properties": {
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "content": {
             "title": "Content",
             "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentReference"
+            },
+            "title": "Sources",
+            "type": "array"
           }
         },
         "required": [
@@ -109,6 +175,41 @@
         "title": "DocumentCreate",
         "type": "object"
       },
+      "DocumentReference": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "name",
+          "excerpt"
+        ],
+        "title": "DocumentReference",
+        "type": "object"
+      },
       "DocumentResponse": {
         "properties": {
           "content": {
@@ -164,6 +265,17 @@
           "excerpt": {
             "title": "Excerpt",
             "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
           },
           "name": {
             "title": "Name",
@@ -296,6 +408,16 @@
             },
             "title": "Action Items",
             "type": "array"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "audio_available": {
             "default": false,
@@ -540,6 +662,44 @@
           }
         },
         "summary": "Search Documents"
+      }
+    },
+    "/api/v1/documents/upload": {
+      "post": {
+        "operationId": "post_api_v1_documents_upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_post_api_v1_documents_upload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Document"
       }
     },
     "/api/v1/documents/{document_id}": {

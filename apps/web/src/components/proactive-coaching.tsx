@@ -1,6 +1,13 @@
+import type { AssessmentResponse } from "@/api/generated";
+
+import { AssessmentView } from "./assessment";
+
 export type ProactiveSuggestion = {
   kind: string;
   text: string;
+  source?: string;
+  fallback?: boolean;
+  assessment?: AssessmentResponse | null;
 };
 
 const labels: Record<string, string> = {
@@ -29,8 +36,18 @@ export const ProactiveCoaching = ({ suggestions }: { suggestions: ProactiveSugge
           <div key={`${index}-${suggestion.kind}-${suggestion.text}`}>
             <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
               {labels[suggestion.kind] ?? "Coach"}
+              {suggestion.fallback ? <span className="ml-2 normal-case tracking-normal">· secours local</span> : null}
             </p>
             <p className="mt-1 text-sm text-blue-950">{suggestion.text}</p>
+            {suggestion.source && !suggestion.fallback ? (
+              <p className="mt-1 text-xs text-blue-600">Source : {suggestion.source}</p>
+            ) : null}
+            {suggestion.assessment ? (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-xs">Analyse QHSE/ferroviaire</summary>
+                <AssessmentView assessment={suggestion.assessment} />
+              </details>
+            ) : null}
           </div>
         ))}
       </div>

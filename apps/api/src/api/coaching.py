@@ -121,6 +121,19 @@ _STOPWORDS = {
 class CoachingSuggestion:
     kind: str
     text: str
+    source: str = "local_rules"
+    fallback: bool = True
+    assessment: dict[str, list[str]] | None = None
+
+
+SUGGESTION_KINDS = frozenset({"contradiction", "objection", "speaking", "response", "action", "argument"})
+ASSESSMENT_PROFILES = frozenset({"qhse", "rail"})
+ASSESSMENT_SECTIONS = (
+    ("facts", "Faits établis"),
+    ("requirements", "Exigences réglementaires"),
+    ("hypotheses", "Hypothèses"),
+    ("recommendations", "Recommandations"),
+)
 
 
 def _guidance(profile: str, kind: str) -> str:
@@ -161,6 +174,145 @@ def _potential_contradiction(segments: list[TranscriptSegment]) -> bool:
 def profile_prompt(profile: str) -> str:
     guidance = _PROFILE_GUIDANCE.get(profile, _PROFILE_GUIDANCE["general"])
     return "Profil de coaching : " + profile + ". " + " ".join(guidance.values())
+
+
+def assessment_prompt(profile: str) -> str:
+    if profile not in ASSESSMENT_PROFILES:
+        return ""
+    return (
+        "Pour ce profil, distingue obligatoirement dans la réponse les sections « Faits établis », "
+        "« Exigences réglementaires », « Hypothèses » et « Recommandations ». "
+        "N’invente aucune exigence réglementaire : cite sa source ou indique qu’elle n’est pas vérifiée. "
+        "Les propos du transcript sont des déclarations à confirmer, pas des faits établis."
+    )
+
+
+def live_coaching_prompt(segments: list[TranscriptSegment], profile: str) -> str:
+    recent = segments[-8:]
+    transcript = "\n".join(
+        f"[{segment.speaker_id or 'inconnu'}] {segment.text}" for segment in recent
+    ) or "(aucun segment)"
+    assessment_shape = ""
+    if profile in ASSESSMENT_PROFILES:
+        assessment_shape = (
+            ', "assessment":{"facts":[],"requirements":[],"hypotheses":[],"recommendations":[]}'
+        )
+    return (
+        "Tu es le coach discret d’une réunion en français. Produis une seule suggestion actionnable.\n"
+        "Réponds uniquement avec un JSON valide : "
+        '{"kind":"response|argument|contradiction|objection|speaking|action","text":"suggestion"'
+        + assessment_shape
+        + "}\n"
+        "Si moins de trois segments sont disponibles ou si aucune suggestion fiable n’est possible, "
+        'réponds {"kind":"none","text":""}\n'
+        + profile_prompt(profile)
+        + "\nTranscript récent :\n"
+        + transcript
+        + (
+            "\nPour l’objet assessment, distingue les faits établis, les exigences réglementaires sourcées, "
+            "les hypothèses et les recommandations. N’invente aucune exigence et ne transforme pas les "
+            "déclarations du transcript en faits établis."
+            if profile in ASSESSMENT_PROFILES
+            else ""
+        )
+    )
+
+
+def _json_object(raw: str) -> dict[str, object]:
+    text = raw.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
+    value = json.loads(text)
+    if not isinstance(value, dict):
+        raise ValueError("Expected a JSON object")
+    return value
+
+
+def parse_live_suggestion(raw: str, provider: str, *, require_assessment: bool = False) -> CoachingSuggestion | None:
+    value = _json_object(raw)
+    kind = value.get("kind")
+    if kind == "none":
+        return None
+    if not isinstance(kind, str) or kind not in SUGGESTION_KINDS:
+        raise ValueError("Invalid suggestion kind")
+    text = value.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Suggestion text is empty")
+    raw_assessment = value.get("assessment")
+    assessment: dict[str, list[str]] | None = None
+    if raw_assessment is not None:
+        if not isinstance(raw_assessment, dict):
+            raise ValueError("Invalid assessment")
+        assessment = {}
+        for key, _ in ASSESSMENT_SECTIONS:
+            items = raw_assessment.get(key)
+            if not isinstance(items, list) or any(not isinstance(item, str) for item in items):
+                raise ValueError("Invalid assessment section")
+            assessment[key] = items
+    if require_assessment and assessment is None:
+        raise ValueError("Assessment is required for this profile")
+    return CoachingSuggestion(
+        kind=kind,
+        text=text.strip(),
+        source=provider,
+        fallback=False,
+        assessment=assessment,
+    )
+
+
+def local_assessment_payload(
+    profile: str, segments: list[TranscriptSegment]
+) -> dict[str, list[str]] | None:
+    if profile not in ASSESSMENT_PROFILES:
+        return None
+    latest = segments[-1].text.strip() if segments else ""
+    hypothesis = (
+        f"La déclaration « {_excerpt(latest)} » doit être confirmée."
+        if latest
+        else "Aucun élément du transcript n’est encore disponible."
+    )
+    return {
+        "facts": ["Aucun fait établi n’a été vérifié à partir des sources disponibles."],
+        "requirements": ["Aucune exigence réglementaire n’a été vérifiée ; consulter la référence applicable."],
+        "hypotheses": [hypothesis],
+        "recommendations": ["Faites valider les points à confirmer par un responsable QHSE ou ferroviaire."],
+    }
+
+
+def local_assessment_sections(meeting: Meeting, segments: list[TranscriptSegment]) -> str:
+    payload = local_assessment_payload(meeting.coaching_profile, segments)
+    if payload is None:
+        return ""
+    return "\n".join(
+        part
+        for key, heading in ASSESSMENT_SECTIONS
+        for part in (f"### {heading}", *payload[key])
+    )
+
+
+def ensure_assessment_sections(content: str, profile: str) -> str:
+    if profile not in ASSESSMENT_PROFILES:
+        return content
+    missing = [
+        (key, heading)
+        for key, heading in ASSESSMENT_SECTIONS
+        if re.search(rf"^#{{1,6}}\s+{re.escape(heading)}\s*$", content, re.IGNORECASE | re.MULTILINE) is None
+    ]
+    if not missing:
+        return content
+    defaults = {
+        "facts": "Aucun fait établi n’a été vérifié à partir des sources disponibles.",
+        "requirements": "Aucune exigence réglementaire n’a été vérifiée ; consulter la référence applicable.",
+        "hypotheses": "Les déclarations du transcript restent des hypothèses à confirmer.",
+        "recommendations": "Faites valider les points à confirmer par un responsable QHSE ou ferroviaire.",
+    }
+    suffix = "\n\n".join(f"### {heading}\n{defaults[key]}" for key, heading in missing)
+    return content.rstrip() + "\n\n" + suffix
 
 
 def generate_suggestion(
@@ -243,6 +395,9 @@ def local_chat_response(
         parts.append("Formulez une réponse courte à partir du dernier échange, puis vérifiez les faits.")
     else:
         parts.append("Le transcript ne permet pas encore de suggestion fiable.")
+    assessment = local_assessment_sections(meeting, segments)
+    if assessment:
+        parts.append(assessment)
     return "\n".join(parts)
 
 
@@ -254,4 +409,7 @@ def local_report_payload(meeting: Meeting, segments: list[TranscriptSegment]) ->
         f"Compte rendu local (règles), profil {meeting.coaching_profile}.\n\n"
         + (meeting.transcript[-2000:] or "Aucun transcript disponible.")
     )
+    assessment = local_assessment_sections(meeting, segments)
+    if assessment:
+        summary += "\n\n" + assessment
     return json.dumps({"summary": summary, "action_items": actions}, ensure_ascii=False)

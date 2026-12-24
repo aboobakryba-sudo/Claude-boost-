@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 import pytest
-from api import _meetings
+from api import _meetings, llm
 from api.coaching import local_chat_response
 from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
@@ -9,8 +9,7 @@ from db.models.transcript_segment import TranscriptSegment
 
 @pytest.mark.asyncio
 async def test_local_fallback_does_not_require_a_paid_api(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(_meetings, "mistral_credential_configured", lambda: False)
-    monkeypatch.setattr(_meetings, "caller_credentials_installed", lambda: False)
+    monkeypatch.setattr(llm.coaching_env, "coach_llm_providers", "[]")
 
     assert await _meetings.run_coach_agent("prompt", fallback=lambda: "réponse locale") == "réponse locale"
 

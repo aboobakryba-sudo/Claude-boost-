@@ -34,6 +34,14 @@ class DocumentSearchResult(BaseModel):
     name: str
     excerpt: str
     score: int
+    location: str | None = None
+
+
+class DocumentReference(BaseModel):
+    document_id: UUID
+    name: str
+    excerpt: str
+    location: str | None = None
 
 
 def _normalize(value: str) -> str:
@@ -46,7 +54,7 @@ def _query_tokens(query: str) -> list[str]:
     return tokens or [_normalize(query).strip()]
 
 
-def _excerpt(content: str, query: str) -> str:
+def _match_position(content: str, query: str) -> int:
     folded = content.casefold()
     position = folded.find(query.casefold())
     if position < 0:
@@ -54,13 +62,22 @@ def _excerpt(content: str, query: str) -> str:
             position = folded.find(token.casefold())
             if position >= 0:
                 break
-    if position < 0:
-        position = 0
+    return max(0, position)
+
+
+def _excerpt(content: str, query: str) -> str:
+    position = _match_position(content, query)
     start = max(0, position - 120)
     end = min(len(content), position + 240)
     prefix = "…" if start > 0 else ""
     suffix = "…" if end < len(content) else ""
     return prefix + content[start:end].strip() + suffix
+
+
+def _location(content: str, query: str) -> str | None:
+    position = _match_position(content, query)
+    markers = list(re.finditer(r"\[(?:Page|Slide|Paragraphe|Tableau)\s+\d+\]", content[:position], re.IGNORECASE))
+    return markers[-1].group(0)[1:-1] if markers else None
 
 
 async def _owned_document(session: AsyncSession, document_id: UUID, owner_id: str) -> Document | None:
@@ -117,6 +134,7 @@ async def search_document_records(owner_id: str, query: str, *, limit: int = 5) 
                 name=document.name,
                 excerpt=_excerpt(document.content, query),
                 score=score,
+                location=_location(document.content, query),
             )
         )
     matches.sort(key=lambda match: (-match.score, match.name.casefold()))

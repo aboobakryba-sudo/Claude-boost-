@@ -5,6 +5,38 @@ export type ClientOptions = {
 };
 
 /**
+ * AssessmentResponse
+ */
+export type AssessmentResponse = {
+    /**
+     * Facts
+     */
+    facts?: Array<string>;
+    /**
+     * Hypotheses
+     */
+    hypotheses?: Array<string>;
+    /**
+     * Recommendations
+     */
+    recommendations?: Array<string>;
+    /**
+     * Requirements
+     */
+    requirements?: Array<string>;
+};
+
+/**
+ * Body_post_api_v1_documents_upload
+ */
+export type BodyPostApiV1DocumentsUpload = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * ChatMessageResponse
  */
 export type ChatMessageResponse = {
@@ -40,10 +72,15 @@ export type ChatRequest = {
  * ChatResponse
  */
 export type ChatResponse = {
+    assessment?: AssessmentResponse | null;
     /**
      * Content
      */
     content: string;
+    /**
+     * Sources
+     */
+    sources?: Array<DocumentReference>;
 };
 
 /**
@@ -68,6 +105,28 @@ export type DocumentCreate = {
      * Content
      */
     content: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * DocumentReference
+ */
+export type DocumentReference = {
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+    /**
+     * Location
+     */
+    location?: string | null;
     /**
      * Name
      */
@@ -118,6 +177,10 @@ export type DocumentSearchResult = {
      * Excerpt
      */
     excerpt: string;
+    /**
+     * Location
+     */
+    location?: string | null;
     /**
      * Name
      */
@@ -202,6 +265,7 @@ export type MeetingResponse = {
      * Action Items
      */
     action_items?: Array<string>;
+    assessment?: AssessmentResponse | null;
     /**
      * Audio Available
      */
@@ -361,6 +425,31 @@ export type PostApiV1DocumentsSearchResponses = {
 };
 
 export type PostApiV1DocumentsSearchResponse = PostApiV1DocumentsSearchResponses[keyof PostApiV1DocumentsSearchResponses];
+
+export type PostApiV1DocumentsUploadData = {
+    body: BodyPostApiV1DocumentsUpload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents/upload';
+};
+
+export type PostApiV1DocumentsUploadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1DocumentsUploadError = PostApiV1DocumentsUploadErrors[keyof PostApiV1DocumentsUploadErrors];
+
+export type PostApiV1DocumentsUploadResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentResponse;
+};
+
+export type PostApiV1DocumentsUploadResponse = PostApiV1DocumentsUploadResponses[keyof PostApiV1DocumentsUploadResponses];
 
 export type DeleteApiV1DocumentsDocumentIdData = {
     body?: never;

@@ -1,7 +1,14 @@
 import json
 from uuid import uuid4
 
-from api.coaching import COACHING_PROFILES, generate_suggestion, local_report_payload, proactive_coaching
+from api._meetings import parse_assessment_markdown
+from api.coaching import (
+    COACHING_PROFILES,
+    ensure_assessment_sections,
+    generate_suggestion,
+    local_report_payload,
+    proactive_coaching,
+)
 from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
 
@@ -121,3 +128,31 @@ def test_local_report_uses_transcript_and_action_segments() -> None:
 
     assert payload["summary"].startswith("Compte rendu local (règles), profil rail.")
     assert payload["action_items"] == ["Définir une action"]
+
+
+def test_qhse_and_rail_outputs_have_four_distinct_sections() -> None:
+    for profile in ("qhse", "rail"):
+        content = ensure_assessment_sections("Prévoir une vérification.", profile)
+
+        for heading in ("Faits établis", "Exigences réglementaires", "Hypothèses", "Recommandations"):
+            assert f"### {heading}" in content
+        assessment = parse_assessment_markdown(content, profile)
+        assert assessment is not None
+        assert assessment.requirements
+        assert "invent" not in assessment.requirements[0].casefold()
+
+
+def test_general_profile_does_not_get_regulatory_sections() -> None:
+    assert ensure_assessment_sections("Réponse simple.", "general") == "Réponse simple."
+    assert parse_assessment_markdown("Réponse simple.", "general") is None
+
+
+def test_local_qhse_report_does_not_invent_a_regulatory_requirement() -> None:
+    meeting = Meeting(owner_id="user-a", title="QHSE", coaching_profile="qhse", transcript="Risque à analyser")
+
+    payload = json.loads(local_report_payload(meeting, [_segment("Risque à analyser", "a", 0)]))
+
+    assert "### Faits établis" in payload["summary"]
+    assert "Aucune exigence réglementaire n’a été vérifiée" in payload["summary"]
+    assert "### Hypothèses" in payload["summary"]
+    assert "### Recommandations" in payload["summary"]

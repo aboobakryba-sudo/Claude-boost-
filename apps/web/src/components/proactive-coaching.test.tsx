@@ -18,6 +18,17 @@ describe("proactive coaching", () => {
     expect(screen.getByText("Vérifiez le planning avec les deux participants.")).toBeTruthy();
   });
 
+  test("identifies the local fallback and its source", () => {
+    render(
+      <ProactiveCoaching
+        suggestions={[{ kind: "action", text: "Confirmez le responsable.", source: "local_rules", fallback: true }]}
+      />,
+    );
+
+    expect(screen.getByText(/secours local/)).toBeTruthy();
+    expect(screen.queryByText(/Source : local_rules/)).toBeNull();
+  });
+
   test("stays hidden when there is no suggestion", () => {
     const { container } = render(<ProactiveCoaching suggestions={[]} />);
     expect(container.firstChild).toBeNull();

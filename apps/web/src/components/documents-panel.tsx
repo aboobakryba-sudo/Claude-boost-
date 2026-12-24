@@ -6,6 +6,7 @@ import {
   getApiV1Documents,
   postApiV1Documents,
   postApiV1DocumentsSearch,
+  postApiV1DocumentsUpload,
 } from "@/api/generated";
 import type { DocumentSearchResult, DocumentSummary } from "@/api/generated";
 import { unwrap } from "@/api/unwrap";
@@ -41,6 +42,26 @@ export const DocumentsPanel = () => {
       await unwrap(
         postApiV1Documents({
           body: { name: name.trim(), content },
+          throwOnError: true,
+        }),
+      );
+      setName("");
+      setContent("");
+      await refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Import impossible");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const uploadFile = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await unwrap(
+        postApiV1DocumentsUpload({
+          body: { file },
           throwOnError: true,
         }),
       );
@@ -96,7 +117,9 @@ export const DocumentsPanel = () => {
     <details className="rounded border p-3">
       <summary className="cursor-pointer text-sm font-medium">Mes documents · recherche locale</summary>
       <div className="mt-3 flex flex-col gap-4">
-        <p className="text-xs text-gray-500">Formats TXT et Markdown. Les documents restent limités à votre compte.</p>
+        <p className="text-xs text-gray-500">
+          Formats TXT, Markdown, PDF, DOCX et PPTX. Extraction locale et documents limités à votre compte.
+        </p>
         {error ? <p className="text-sm text-red-700">{error}</p> : null}
         <form onSubmit={importDocument} className="flex flex-col gap-2">
           <input
@@ -114,14 +137,15 @@ export const DocumentsPanel = () => {
             className="min-h-24 rounded border p-2 text-sm"
           />
           <input
-            aria-label="Importer un fichier TXT ou Markdown"
+            aria-label="Importer un fichier PDF, Word, PowerPoint, TXT ou Markdown"
             type="file"
-            accept=".txt,.md,text/plain,text/markdown"
-            onChange={async (event) => {
+            accept=".txt,.md,.markdown,.pdf,.docx,.pptx,text/plain,text/markdown,application/pdf"
+            disabled={busy}
+            onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) {
-                setName(file.name);
-                setContent(await file.text());
+                void uploadFile(file);
+                event.target.value = "";
               }
             }}
             className="text-xs"
@@ -152,7 +176,10 @@ export const DocumentsPanel = () => {
           <div className="flex flex-col gap-2" aria-live="polite">
             {results.map((result) => (
               <blockquote key={result.document_id} className="rounded bg-gray-50 p-2 text-sm">
-                <p className="font-medium">{result.name}</p>
+                <p className="font-medium">
+                  {result.name}
+                  {result.location ? <span className="ml-2 text-xs font-normal text-gray-500">{result.location}</span> : null}
+                </p>
                 <p className="mt-1 text-gray-600">{result.excerpt}</p>
               </blockquote>
             ))}

@@ -11,16 +11,21 @@ from websockets.asyncio.client import connect
 from api._meetings import (
     add_chat_record,
     add_transcript_segment,
+    generate_live_suggestion,
     get_meeting_record,
     list_transcript_segments,
     set_meeting_transcript,
 )
 from api.auth import CurrentUser
-from api.coaching import generate_suggestion
 
 router = APIRouter()
 
 REALTIME_URL = "wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3"
+
+
+async def _send_json(websocket: WebSocket, lock: asyncio.Lock, payload: dict[str, object]) -> None:
+    async with lock:
+        await websocket.send_json(payload)
 
 
 async def _send_proactive_hint(
@@ -29,21 +34,27 @@ async def _send_proactive_hint(
     owner_id: str,
     profile: str,
     previous: str | None,
+    send_lock: asyncio.Lock,
 ) -> str | None:
     segments = await list_transcript_segments(meeting_id, owner_id)
-    suggestion = generate_suggestion(segments, profile)
+    suggestion = await generate_live_suggestion(segments, profile)
     if suggestion is None or suggestion.text == previous:
         return previous
     saved = await add_chat_record(meeting_id, owner_id, "coach", suggestion.text)
     if saved is None:
         return previous
-    await websocket.send_json(
+    await _send_json(
+        websocket,
+        send_lock,
         {
             "type": "coach",
             "kind": suggestion.kind,
             "text": suggestion.text,
             "message": suggestion.text,
-        }
+            "source": suggestion.source,
+            "fallback": suggestion.fallback,
+            "assessment": suggestion.assessment,
+        },
     )
     return suggestion.text
 
@@ -66,7 +77,27 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
 
     live_transcript = ""
     position = 0
-    last_hint: str | None = None
+    send_lock = asyncio.Lock()
+    hint_queue: asyncio.Queue[int | None] = asyncio.Queue()
+
+    async def hint_worker() -> None:
+        previous: str | None = None
+        while True:
+            item = await hint_queue.get()
+            if item is None:
+                return
+            try:
+                previous = await _send_proactive_hint(
+                    websocket,
+                    meeting_id,
+                    user.id,
+                    meeting.coaching_profile,
+                    previous,
+                    send_lock,
+                )
+            except Exception:
+                continue
+
     try:
         async with connect(REALTIME_URL, additional_headers={"Authorization": f"Bearer {api_key}"}) as upstream:
             await upstream.recv()
@@ -108,6 +139,7 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
                         await upstream.send(json.dumps({"type": "input_audio.end"}))
 
             sender = asyncio.create_task(forward_audio())
+            hints = asyncio.create_task(hint_worker())
             try:
                 async for raw in upstream:
                     event = json.loads(raw)
@@ -135,28 +167,43 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: Curre
                         if updated is None:
                             await websocket.close(code=4404)
                             return
-                        await websocket.send_json(
-                            {"type": "transcript", "text": live_transcript, "speaker_id": speaker_id}
+                        await _send_json(
+                            websocket,
+                            send_lock,
+                            {"type": "transcript", "text": live_transcript, "speaker_id": speaker_id},
                         )
                         if position % 3 == 0:
-                            last_hint = await _send_proactive_hint(
-                                websocket, meeting_id, user.id, meeting.coaching_profile, last_hint
-                            )
+                            await hint_queue.put(position)
                     elif kind == "transcription.done":
                         final_transcript = event.get("text") or live_transcript
                         updated = await set_meeting_transcript(meeting_id, user.id, final_transcript)
                         if updated is None:
                             await websocket.close(code=4404)
                             return
-                        await websocket.send_json({"type": "done", "text": final_transcript})
+                        await hint_queue.put(None)
+                        await hints
+                        hints = None
+                        await _send_json(
+                            websocket,
+                            send_lock,
+                            {"type": "done", "text": final_transcript},
+                        )
                         break
                     elif kind == "error":
-                        await websocket.send_json({"type": "error", "message": "Transcription failed"})
+                        await _send_json(
+                            websocket,
+                            send_lock,
+                            {"type": "error", "message": "Transcription failed"},
+                        )
                         break
             finally:
                 sender.cancel()
                 with suppress(asyncio.CancelledError):
                     await sender
+                if hints is not None:
+                    hints.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await hints
     except Exception:
         with suppress(Exception):
             await websocket.send_json({"type": "error", "message": "Transcription failed"})
