@@ -85,6 +85,24 @@ def test_downgrade_to_base_removes_every_model_table(scratch: tuple[Config, str]
         assert asyncio.run(_scalar(url, f"SELECT to_regclass('public.{table}')")) is None, table
 
 
+def test_legacy_meetings_are_not_assigned_to_a_user(scratch: tuple[Config, str]) -> None:
+    config, url = scratch
+    command.upgrade(config, "meeting_coach_0001")
+    asyncio.run(
+        _admin_on(
+            url,
+            "INSERT INTO meetings (id, title, status, transcript, action_items, created_at) "
+            "VALUES ('00000000-0000-0000-0000-000000000001', 'legacy', 'recording', '', '[]', now())",
+        )
+    )
+
+    command.upgrade(config, "heads")
+
+    owner_id = asyncio.run(_scalar(url, "SELECT owner_id FROM meetings WHERE id = '00000000-0000-0000-0000-000000000001'"))
+    assert isinstance(owner_id, str)
+    assert owner_id.startswith("legacy-unowned-")
+
+
 def test_a_removed_capabilitys_branch_no_longer_blocks_the_upgrade(scratch: tuple[Config, str]) -> None:
     """``mistral apps capability remove`` deletes the capability's revision files, but a database that
     applied them still has its branch head stamped. Alembic then refused every upgrade ("Can't locate

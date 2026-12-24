@@ -87,3 +87,5 @@ ENV NODE_ENV=development \
 WORKDIR /app/apps/web
 EXPOSE 3001
 CMD ["sh", "-c", "exec bun x vp dev --host 0.0.0.0 --port 3001"]
+
+FROM runtime AS production

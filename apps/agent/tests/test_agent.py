@@ -44,3 +44,17 @@ def test_post_agent_turn_has_one_route() -> None:
     import agent
 
     assert sum(handles_post_agent_turn(hook) for hook in assemble(agent)["hooks"]) <= 1
+
+
+def test_tavily_is_optional_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TAVILY_CREDENTIALS_NAME", raising=False)
+    from env.agents import Env
+
+    assert Env(_env_file=None).tavily_credentials_name is None
+
+
+def test_tavily_credentials_name_can_be_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TAVILY_CREDENTIALS_NAME", "tavily-shared")
+    from env.agents import Env
+
+    assert Env(_env_file=None).tavily_credentials_name == "tavily-shared"

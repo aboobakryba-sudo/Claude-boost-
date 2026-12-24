@@ -23,9 +23,15 @@ import agent as package
 #   fields = assemble(package)
 #   fields["environment"] = agents.MistralSandbox(access="full")
 #   agent = agents.Agent(..., **fields)
+fields = assemble(package)
+if agent_env.tavily_credentials_name:
+    fields["connectors"] = [
+        *(fields.get("connectors") or []),
+        agents.connector("tavily", run_as="deployment", credentials_name=agent_env.tavily_credentials_name),
+    ]
 agent = agents.Agent(
     model=agent_env.agent_model,
     name=agent_env.agent_name,
-    description="Answers with the tools, connectors and skills of the app's installed capabilities.",
-    **assemble(package),
+    description="Meeting coach with live transcription context and sourced web research.",
+    **fields,
 )

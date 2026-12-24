@@ -5,6 +5,86 @@ export type ClientOptions = {
 };
 
 /**
+ * AssessmentResponse
+ */
+export type AssessmentResponse = {
+    /**
+     * Facts
+     */
+    facts?: Array<string>;
+    /**
+     * Hypotheses
+     */
+    hypotheses?: Array<string>;
+    /**
+     * Recommendations
+     */
+    recommendations?: Array<string>;
+    /**
+     * Requirements
+     */
+    requirements?: Array<string>;
+};
+
+/**
+ * Body_post_api_v1_documents_upload
+ */
+export type BodyPostApiV1DocumentsUpload = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
+ * ChatMessageResponse
+ */
+export type ChatMessageResponse = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Role
+     */
+    role: string;
+};
+
+/**
+ * ChatRequest
+ */
+export type ChatRequest = {
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * ChatResponse
+ */
+export type ChatResponse = {
+    assessment?: AssessmentResponse | null;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Sources
+     */
+    sources?: Array<DocumentReference>;
+    telemetry?: ProviderTelemetry | null;
+};
+
+/**
  * DependencyStatus
  */
 export type DependencyStatus = {
@@ -16,6 +96,128 @@ export type DependencyStatus = {
      * Reachable
      */
     reachable?: boolean | null;
+};
+
+/**
+ * DocumentCreate
+ */
+export type DocumentCreate = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * DocumentReference
+ */
+export type DocumentReference = {
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+    /**
+     * Location
+     */
+    location?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * DocumentResponse
+ */
+export type DocumentResponse = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * DocumentSearchRequest
+ */
+export type DocumentSearchRequest = {
+    /**
+     * Query
+     */
+    query: string;
+};
+
+/**
+ * DocumentSearchResult
+ */
+export type DocumentSearchResult = {
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+    /**
+     * Location
+     */
+    location?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Score
+     */
+    score: number;
+};
+
+/**
+ * DocumentSummary
+ */
+export type DocumentSummary = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
 };
 
 /**
@@ -38,6 +240,292 @@ export type HealthResponse = {
     status: 'ok' | 'degraded';
 };
 
+/**
+ * MeetingCreate
+ */
+export type MeetingCreate = {
+    /**
+     * Coaching Profile
+     */
+    coaching_profile?: 'general' | 'qhse' | 'rail' | 'management' | 'negotiation' | 'interview' | 'training';
+    /**
+     * Consent Given
+     */
+    consent_given?: boolean;
+    /**
+     * Title
+     */
+    title?: string;
+};
+
+/**
+ * MeetingResponse
+ */
+export type MeetingResponse = {
+    /**
+     * Action Items
+     */
+    action_items?: Array<string>;
+    assessment?: AssessmentResponse | null;
+    /**
+     * Audio Available
+     */
+    audio_available?: boolean;
+    /**
+     * Coaching Profile
+     */
+    coaching_profile?: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Ended At
+     */
+    ended_at?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Messages
+     */
+    messages?: Array<ChatMessageResponse>;
+    /**
+     * Recording Consent
+     */
+    recording_consent?: boolean;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Summary
+     */
+    summary?: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Transcript
+     */
+    transcript: string;
+};
+
+/**
+ * ProviderSettings
+ */
+export type ProviderSettings = {
+    /**
+     * Api Key Env
+     */
+    api_key_env?: string | null;
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Cost Currency
+     */
+    cost_currency?: string;
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Input Cost Per Million
+     */
+    input_cost_per_million?: number | null;
+    /**
+     * Kind
+     */
+    kind?: 'openai_compatible' | 'mistral';
+    /**
+     * Max Tokens
+     */
+    max_tokens?: number | null;
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Output Cost Per Million
+     */
+    output_cost_per_million?: number | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
+};
+
+/**
+ * ProviderTelemetry
+ */
+export type ProviderTelemetry = {
+    /**
+     * Cost Amount
+     */
+    cost_amount?: number | null;
+    /**
+     * Cost Currency
+     */
+    cost_currency?: string | null;
+    /**
+     * Cost Note
+     */
+    cost_note: string;
+    /**
+     * Fallback
+     */
+    fallback?: boolean;
+    /**
+     * Latency Ms
+     */
+    latency_ms?: number | null;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Upstream Provider
+     */
+    upstream_provider?: string | null;
+};
+
+/**
+ * ProviderTestRequest
+ */
+export type ProviderTestRequest = {
+    /**
+     * Allow External Call
+     */
+    allow_external_call?: boolean;
+    provider: ProviderSettings;
+};
+
+/**
+ * ProviderTestResponse
+ */
+export type ProviderTestResponse = {
+    /**
+     * Cost Amount
+     */
+    cost_amount?: number | null;
+    /**
+     * Cost Currency
+     */
+    cost_currency?: string | null;
+    /**
+     * Cost Note
+     */
+    cost_note: string;
+    /**
+     * External Call
+     */
+    external_call: boolean;
+    /**
+     * Latency Ms
+     */
+    latency_ms?: number | null;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Success
+     */
+    success: boolean;
+    /**
+     * Upstream Provider
+     */
+    upstream_provider?: string | null;
+};
+
+/**
+ * SettingsPayload
+ */
+export type SettingsPayload = {
+    /**
+     * Demo Mode
+     */
+    demo_mode?: boolean;
+    /**
+     * Faster Whisper Compute Type
+     */
+    faster_whisper_compute_type?: string;
+    /**
+     * Faster Whisper Device
+     */
+    faster_whisper_device?: string;
+    /**
+     * Faster Whisper Model
+     */
+    faster_whisper_model?: string;
+    /**
+     * Faster Whisper Model Dir
+     */
+    faster_whisper_model_dir?: string;
+    /**
+     * Llm Providers
+     */
+    llm_providers?: Array<ProviderSettings>;
+    /**
+     * Transcription Provider
+     */
+    transcription_provider?: 'voxtral' | 'faster-whisper';
+};
+
+/**
+ * SettingsStatus
+ */
+export type SettingsStatus = {
+    /**
+     * Can Manage Settings
+     */
+    can_manage_settings: boolean;
+    /**
+     * Demo Mode
+     */
+    demo_mode: boolean;
+    /**
+     * Transcription Provider
+     */
+    transcription_provider: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+};
+
 export type HealthData = {
     body?: never;
     path?: never;
@@ -53,3 +541,461 @@ export type HealthResponses = {
 };
 
 export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type GetApiV1DocumentsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents';
+};
+
+export type GetApiV1DocumentsResponses = {
+    /**
+     * Response Get Api V1 Documents
+     *
+     * Successful Response
+     */
+    200: Array<DocumentSummary>;
+};
+
+export type GetApiV1DocumentsResponse = GetApiV1DocumentsResponses[keyof GetApiV1DocumentsResponses];
+
+export type PostApiV1DocumentsData = {
+    body: DocumentCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents';
+};
+
+export type PostApiV1DocumentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1DocumentsError = PostApiV1DocumentsErrors[keyof PostApiV1DocumentsErrors];
+
+export type PostApiV1DocumentsResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentResponse;
+};
+
+export type PostApiV1DocumentsResponse = PostApiV1DocumentsResponses[keyof PostApiV1DocumentsResponses];
+
+export type PostApiV1DocumentsSearchData = {
+    body: DocumentSearchRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents/search';
+};
+
+export type PostApiV1DocumentsSearchErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1DocumentsSearchError = PostApiV1DocumentsSearchErrors[keyof PostApiV1DocumentsSearchErrors];
+
+export type PostApiV1DocumentsSearchResponses = {
+    /**
+     * Response Post Api V1 Documents Search
+     *
+     * Successful Response
+     */
+    200: Array<DocumentSearchResult>;
+};
+
+export type PostApiV1DocumentsSearchResponse = PostApiV1DocumentsSearchResponses[keyof PostApiV1DocumentsSearchResponses];
+
+export type PostApiV1DocumentsUploadData = {
+    body: BodyPostApiV1DocumentsUpload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents/upload';
+};
+
+export type PostApiV1DocumentsUploadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1DocumentsUploadError = PostApiV1DocumentsUploadErrors[keyof PostApiV1DocumentsUploadErrors];
+
+export type PostApiV1DocumentsUploadResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentResponse;
+};
+
+export type PostApiV1DocumentsUploadResponse = PostApiV1DocumentsUploadResponses[keyof PostApiV1DocumentsUploadResponses];
+
+export type DeleteApiV1DocumentsDocumentIdData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type DeleteApiV1DocumentsDocumentIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteApiV1DocumentsDocumentIdError = DeleteApiV1DocumentsDocumentIdErrors[keyof DeleteApiV1DocumentsDocumentIdErrors];
+
+export type DeleteApiV1DocumentsDocumentIdResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteApiV1DocumentsDocumentIdResponse = DeleteApiV1DocumentsDocumentIdResponses[keyof DeleteApiV1DocumentsDocumentIdResponses];
+
+export type GetApiV1DocumentsDocumentIdData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type GetApiV1DocumentsDocumentIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetApiV1DocumentsDocumentIdError = GetApiV1DocumentsDocumentIdErrors[keyof GetApiV1DocumentsDocumentIdErrors];
+
+export type GetApiV1DocumentsDocumentIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentResponse;
+};
+
+export type GetApiV1DocumentsDocumentIdResponse = GetApiV1DocumentsDocumentIdResponses[keyof GetApiV1DocumentsDocumentIdResponses];
+
+export type GetApiV1MeetingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meetings';
+};
+
+export type GetApiV1MeetingsResponses = {
+    /**
+     * Response Get Api V1 Meetings
+     *
+     * Successful Response
+     */
+    200: Array<MeetingResponse>;
+};
+
+export type GetApiV1MeetingsResponse = GetApiV1MeetingsResponses[keyof GetApiV1MeetingsResponses];
+
+export type PostApiV1MeetingsData = {
+    body: MeetingCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meetings';
+};
+
+export type PostApiV1MeetingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsError = PostApiV1MeetingsErrors[keyof PostApiV1MeetingsErrors];
+
+export type PostApiV1MeetingsResponses = {
+    /**
+     * Successful Response
+     */
+    201: MeetingResponse;
+};
+
+export type PostApiV1MeetingsResponse = PostApiV1MeetingsResponses[keyof PostApiV1MeetingsResponses];
+
+export type DeleteApiV1MeetingsMeetingIdData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}';
+};
+
+export type DeleteApiV1MeetingsMeetingIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteApiV1MeetingsMeetingIdError = DeleteApiV1MeetingsMeetingIdErrors[keyof DeleteApiV1MeetingsMeetingIdErrors];
+
+export type DeleteApiV1MeetingsMeetingIdResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteApiV1MeetingsMeetingIdResponse = DeleteApiV1MeetingsMeetingIdResponses[keyof DeleteApiV1MeetingsMeetingIdResponses];
+
+export type GetApiV1MeetingsMeetingIdData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}';
+};
+
+export type GetApiV1MeetingsMeetingIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetApiV1MeetingsMeetingIdError = GetApiV1MeetingsMeetingIdErrors[keyof GetApiV1MeetingsMeetingIdErrors];
+
+export type GetApiV1MeetingsMeetingIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeetingResponse;
+};
+
+export type GetApiV1MeetingsMeetingIdResponse = GetApiV1MeetingsMeetingIdResponses[keyof GetApiV1MeetingsMeetingIdResponses];
+
+export type GetApiV1MeetingsMeetingIdAudioData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/audio';
+};
+
+export type GetApiV1MeetingsMeetingIdAudioErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetApiV1MeetingsMeetingIdAudioError = GetApiV1MeetingsMeetingIdAudioErrors[keyof GetApiV1MeetingsMeetingIdAudioErrors];
+
+export type GetApiV1MeetingsMeetingIdAudioResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type PostApiV1MeetingsMeetingIdAudioData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/audio';
+};
+
+export type PostApiV1MeetingsMeetingIdAudioErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsMeetingIdAudioError = PostApiV1MeetingsMeetingIdAudioErrors[keyof PostApiV1MeetingsMeetingIdAudioErrors];
+
+export type PostApiV1MeetingsMeetingIdAudioResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeetingResponse;
+};
+
+export type PostApiV1MeetingsMeetingIdAudioResponse = PostApiV1MeetingsMeetingIdAudioResponses[keyof PostApiV1MeetingsMeetingIdAudioResponses];
+
+export type PostApiV1MeetingsMeetingIdChatData = {
+    body: ChatRequest;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/chat';
+};
+
+export type PostApiV1MeetingsMeetingIdChatErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsMeetingIdChatError = PostApiV1MeetingsMeetingIdChatErrors[keyof PostApiV1MeetingsMeetingIdChatErrors];
+
+export type PostApiV1MeetingsMeetingIdChatResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatResponse;
+};
+
+export type PostApiV1MeetingsMeetingIdChatResponse = PostApiV1MeetingsMeetingIdChatResponses[keyof PostApiV1MeetingsMeetingIdChatResponses];
+
+export type PostApiV1MeetingsMeetingIdEndData = {
+    body?: never;
+    path: {
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meetings/{meeting_id}/end';
+};
+
+export type PostApiV1MeetingsMeetingIdEndErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1MeetingsMeetingIdEndError = PostApiV1MeetingsMeetingIdEndErrors[keyof PostApiV1MeetingsMeetingIdEndErrors];
+
+export type PostApiV1MeetingsMeetingIdEndResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeetingResponse;
+};
+
+export type PostApiV1MeetingsMeetingIdEndResponse = PostApiV1MeetingsMeetingIdEndResponses[keyof PostApiV1MeetingsMeetingIdEndResponses];
+
+export type GetApiV1SettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings';
+};
+
+export type GetApiV1SettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsPayload;
+};
+
+export type GetApiV1SettingsResponse = GetApiV1SettingsResponses[keyof GetApiV1SettingsResponses];
+
+export type PutApiV1SettingsData = {
+    body: SettingsPayload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings';
+};
+
+export type PutApiV1SettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutApiV1SettingsError = PutApiV1SettingsErrors[keyof PutApiV1SettingsErrors];
+
+export type PutApiV1SettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsPayload;
+};
+
+export type PutApiV1SettingsResponse = PutApiV1SettingsResponses[keyof PutApiV1SettingsResponses];
+
+export type PostApiV1SettingsProvidersTestData = {
+    body: ProviderTestRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/providers/test';
+};
+
+export type PostApiV1SettingsProvidersTestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostApiV1SettingsProvidersTestError = PostApiV1SettingsProvidersTestErrors[keyof PostApiV1SettingsProvidersTestErrors];
+
+export type PostApiV1SettingsProvidersTestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProviderTestResponse;
+};
+
+export type PostApiV1SettingsProvidersTestResponse = PostApiV1SettingsProvidersTestResponses[keyof PostApiV1SettingsProvidersTestResponses];
+
+export type GetApiV1SettingsStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/status';
+};
+
+export type GetApiV1SettingsStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingsStatus;
+};
+
+export type GetApiV1SettingsStatusResponse = GetApiV1SettingsStatusResponses[keyof GetApiV1SettingsStatusResponses];

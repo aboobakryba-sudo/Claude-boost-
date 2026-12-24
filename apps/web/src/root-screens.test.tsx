@@ -7,7 +7,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import type { RouteComponent } from "@tanstack/react-router";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 import { NotFound } from "./not-found";
@@ -111,12 +111,9 @@ describe("the root screens", () => {
     expect(screen.getByText("Rien ne se trouve à cette adresse.")).toBeTruthy();
   });
 
-  test("a source's own screens replace the plain ones, given the words and the paths", async () => {
+  test("a source's own screens replace the plain ones and the index renders Meeting Coach", async () => {
     const source = french({
       NotFound: ({ texts }) => <h1>{`404 · ${texts.notFound}`}</h1>,
-      Starter: ({ texts, appName, paths }) => (
-        <h1>{`${texts.starterEyebrow} · ${appName} · ${paths.file}`}</h1>
-      ),
     });
 
     renderRoot(NotFound, source, { locale: "fr" });
@@ -124,9 +121,11 @@ describe("the root screens", () => {
 
     cleanup();
     renderRoot(home(), source, { locale: "fr" });
-    // The app's name is the build's (`APP_NAME`, which an app's `.env` may set).
-    await screen.findByRole("heading", {
-      name: /^Pour commencer · .+ · apps\/web\/src\/routes\/index\.tsx$/u,
-    });
+    await screen.findByRole("heading", { name: "Meeting Coach" });
+    const consent = await screen.findByRole("checkbox", { name: /J’ai informé les participants/ });
+    const start = screen.getByRole("button", { name: "Démarrer l’enregistrement" });
+    expect(start).toHaveProperty("disabled", true);
+    fireEvent.click(consent);
+    expect(start).toHaveProperty("disabled", false);
   });
 });

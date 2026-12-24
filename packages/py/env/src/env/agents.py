@@ -44,5 +44,7 @@ class Env(BaseEnv):
     # switch without editing the vendored `main.py`.
     agent_model: str = "mistral-large-4"
 
+    tavily_credentials_name: str | None = None
+
 
 env = Env()

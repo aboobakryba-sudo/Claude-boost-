@@ -17,7 +17,8 @@
       "runtime": "python",
       "build": {
         "context": ".",
-        "dockerfile": "deploy/docker/Dockerfile.agent"
+        "dockerfile": "deploy/docker/Dockerfile.agent",
+        "target": "production"
       },
       "platform": "agents",
       "dev": {
@@ -39,7 +40,7 @@
       "build": {
         "context": ".",
         "dockerfile": "deploy/docker/Dockerfile.api",
-        "target": "api"
+        "target": "production"
       },
       "dev": {
         "startCommand": "bash ../../tools/uv.sh run --all-packages python -m api.dev",
@@ -69,7 +70,7 @@
       "build": {
         "context": ".",
         "dockerfile": "deploy/docker/Dockerfile.web",
-        "target": "runtime"
+        "target": "production"
       },
       "dev": {
         "startCommand": "bun run dev"

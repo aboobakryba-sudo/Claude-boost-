@@ -107,7 +107,8 @@ def create_app(*, hooks: FastAPIHooks | None = None, router: APIRouter | None = 
     app.include_router(router if router is not None else create_api_router("api.routers"))
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[http_env.cors_origin],
+        allow_origins=http_env.cors_origins,
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
