@@ -7,6 +7,7 @@ from api._meetings import ChatMessageResponse, MeetingResponse
 from api.auth import UserPrincipal, get_current_user
 from api.coaching import CoachingSuggestion, generate_suggestion
 from api.llm import CoachResult
+from api.runtime_settings import RuntimeSettings, environment_settings
 from db.models.chat_message import ChatMessage
 from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
@@ -197,6 +198,10 @@ async def _chat_agent_result(prompt: str, **kwargs: object) -> CoachResult:
     return CoachResult(content="Réponse du coach synthétique", provider="synthetic")
 
 
+async def _runtime_settings() -> RuntimeSettings:
+    return environment_settings()
+
+
 async def _local_live_suggestion(
     segments: list[TranscriptSegment], profile: str
 ) -> CoachingSuggestion | None:
@@ -237,6 +242,7 @@ def test_synthetic_meeting_contract(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(transcription, "list_transcript_segments", store.list_segments)
     monkeypatch.setattr(transcription, "generate_live_suggestion", _local_live_suggestion)
     monkeypatch.setattr(transcription.mistral_env, "mistral_api_key", "test-key")
+    monkeypatch.setattr(transcription, "get_runtime_settings", _runtime_settings)
 
     upstream = _Upstream(
         [

@@ -7,7 +7,16 @@ import pytest
 from api import _meetings, llm
 from api.coaching import CoachingSuggestion
 from api.llm import CoachResult, NoLLMAvailable, ProviderInvocation, ProviderSpec
+from api.runtime_settings import RuntimeSettings, environment_settings
 from db.models.transcript_segment import TranscriptSegment
+
+
+@pytest.fixture(autouse=True)
+def _environment_runtime_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def settings() -> RuntimeSettings:
+        return environment_settings()
+
+    monkeypatch.setattr(llm, "get_runtime_settings", settings)
 
 
 def _segments() -> list[TranscriptSegment]:
