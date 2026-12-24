@@ -17,6 +17,7 @@ dependencies = [
     # file uploads, email-validator for `EmailStr`); `standard` would also pull fastapi-cloud-cli,
     # which this deployment has no use for.
     "fastapi[standard-no-fastapi-cloud-cli]>=0.143.0",
+    "httpx>=0.28.1",
     # http.client.* metrics for the app's outbound httpx and httpx2 calls.
     "opentelemetry-instrumentation-httpx>=0.66b2",
     # Mirrors the toolkit's `[fastapi]` extra: the CLI installs toolkits without extras.
@@ -27,11 +28,6 @@ dependencies = [
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]
 build-backend = "uv_build"
-
-[dependency-groups]
-dev = [
-    "httpx>=0.28.1",
-]
 
 [tool.uv.sources]
 utils = { workspace = true }

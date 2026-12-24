@@ -73,3 +73,5 @@ FROM development AS api-dev
 ENV HOST=0.0.0.0 PORT=3000
 EXPOSE 3000
 CMD ["sh", "-c", "exec uv run --no-sync --directory apps/api python -m api.dev"]
+
+FROM api AS production

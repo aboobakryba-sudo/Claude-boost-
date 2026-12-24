@@ -65,3 +65,5 @@ HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=20s \
 # worker instead of the agent, which registers no workflow. env.agents derives the agent's default
 # name from the same `<app>-agent`.
 CMD ["sh", "-c", "case \"${DEPLOYMENT_NAME:-}\" in ?*-agent) export WORKFLOWS_DEPLOYMENT_NAME=\"${WORKFLOWS_DEPLOYMENT_NAME:-${DEPLOYMENT_NAME%-agent}-worker}\" ;; esac; exec uv run --frozen --no-dev --no-sync --directory apps/agent agents run-worker ."]
+
+FROM agent AS production

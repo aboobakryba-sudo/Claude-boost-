@@ -1,25 +1,23 @@
 # Meeting Coach
 
-Application Mistral Apps pour enregistrer une réunion en présentiel, transcrire l’audio en direct avec identification des locuteurs, poser des questions au coach, rechercher des informations web avec citations et générer un compte rendu avec des actions.
+Application de coaching de réunion avec capture micro du navigateur, transcription en direct, coaching contextuel et compte rendu.
 
 ## Fonctionnalités
 
-- Capture du micro du navigateur et transcription Mistral temps réel.
-- Transcript live et segments par locuteur.
-- Enregistrement audio conservé dans Postgres pour relecture.
-- Chat de coaching adossé à l’agent et au connecteur Tavily.
-- Compte rendu et plan d’action à la fin de la réunion.
-- Tableau de bord TanStack Start et API FastAPI.
+- Création et liste des réunions réservées à leur propriétaire authentifié.
+- Capture du micro et transcription Mistral temps réel lorsque les identifiants de l’appelant sont disponibles.
+- Transcription, messages, audio, résumé et plan d’action scopés par utilisateur sur les routes HTTP et WebSocket.
+- Coaching proactif local affiché dans le flux WebSocket à partir du transcript.
+- Chat de coaching et génération du compte rendu via l’agent configuré.
+- Consentement explicite dans l’interface avant le démarrage de l’enregistrement.
 
-## Prérequis
+## Prérequis et limites
 
-- Docker pour Postgres en développement local.
-- `MISTRAL_API_KEY` pour la transcription temps réel et le coaching par l’agent.
-- Tavily est optionnel : définir `TAVILY_CREDENTIALS_NAME=tavily-shared` pour l’activer, ou le laisser vide.
-- Paiement à l’usage ou offre Enterprise pour le déploiement managed Mistral.
-- Consentement des participants avant enregistrement ; définir une durée de rétention de l’audio.
-
-Voir [DEPLOY.md](DEPLOY.md) pour une alternative gratuite avec Render et Neon.
+- Les routes de réunion exigent un appelant authentifié. Le gateway Mistral fourni son jeton ; l’API résout alors l’identité via `/v1/users/me`. Sans identité vérifiable, les routes répondent 401 et le WebSocket est refusé avant acceptation.
+- `MISTRAL_API_KEY` est nécessaire pour la transcription Voxtral et l’agent externe dans l’implémentation actuelle. Le gateway est requis pour authentifier les routes. Tavily reste optionnel.
+- Les enregistrements créés avant l’activation de la propriété restent inaccessibles après la migration `meeting_coach_0002` ; ils ne sont pas attribués arbitrairement à un utilisateur.
+- Teams/Meet n’est pas un mode opérationnel. Voir [TEAMS_MEET.md](TEAMS_MEET.md) pour le consentement individuel et l’intégration officielle requises.
+- Les tests avec doublures ne valident pas une capture Teams/Meet, un modèle Whisper local ou un service Mistral externe.
 
 ## Développement
 
@@ -32,12 +30,12 @@ mistral dev --no-open
 
 ```bash
 bun run check
-bash tools/uv.sh run --all-packages pytest apps/api/tests
-bash tools/uv.sh run --all-packages pytest apps/agent/tests
+bash tools/uv.sh run --all-packages pytest --confcutdir=. --rootdir=. apps/api/tests apps/agent/tests packages/py/db/tests --ignore=packages/py/db/tests/test_db_metrics_pg.py -q
+cd apps/web && bun test --preload ./src/test/setup.js
 ```
 
-Le déploiement se fait depuis un commit poussé sur GitHub avec `mistral deploy`.
+Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute aussi les contrats Postgres, les builds, les types, le lint et les audits. Une CI verte ne vaut pas validation des intégrations externes ou d’une réunion Teams/Meet réelle.
 
-## CI
+## Déploiement
 
-Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute les tests backend et frontend, les migrations et contrats Postgres, les vérifications de types, de lint et de build, ainsi que les audits de dépendances JavaScript et OSV.
+Voir [DEPLOY.md](DEPLOY.md) pour la séparation frontend/API, les targets Docker de production et les prérequis d’authentification.

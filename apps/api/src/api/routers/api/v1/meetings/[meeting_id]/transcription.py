@@ -8,27 +8,54 @@ from env.mistral import env as mistral_env
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from websockets.asyncio.client import connect
 
-from api._meetings import add_transcript_segment, get_meeting_record, set_meeting_transcript
+from api._meetings import (
+    add_chat_record,
+    add_transcript_segment,
+    get_meeting_record,
+    list_transcript_segments,
+    set_meeting_transcript,
+)
+from api.auth import CurrentUser
+from api.coaching import proactive_coaching
 
 router = APIRouter()
 
 REALTIME_URL = "wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3"
 
 
+async def _send_proactive_hint(
+    websocket: WebSocket,
+    meeting_id: UUID,
+    owner_id: str,
+    previous: str | None,
+) -> str | None:
+    segments = await list_transcript_segments(meeting_id, owner_id)
+    hint = proactive_coaching(segments)
+    if hint is None or hint == previous:
+        return previous
+    saved = await add_chat_record(meeting_id, owner_id, "coach", hint)
+    if saved is None:
+        return previous
+    await websocket.send_json({"type": "coach", "message": hint})
+    return hint
+
+
 @router.websocket("")
-async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID) -> None:
-    await websocket.accept()
-    meeting = await get_meeting_record(meeting_id)
+async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID, user: CurrentUser) -> None:
+    meeting = await get_meeting_record(meeting_id, user.id)
     if meeting is None:
         await websocket.close(code=4404)
         return
+    await websocket.accept()
     api_key = mistral_env.mistral_api_key
     if not api_key:
-        await websocket.close(code=4401)
+        await websocket.send_json({"type": "error", "message": "Transcription unavailable"})
+        await websocket.close(code=4503)
         return
 
     live_transcript = ""
     position = 0
+    last_hint: str | None = None
     try:
         async with connect(REALTIME_URL, additional_headers={"Authorization": f"Bearer {api_key}"}) as upstream:
             await upstream.recv()
@@ -81,21 +108,33 @@ async def transcribe_meeting(websocket: WebSocket, meeting_id: UUID) -> None:
                         live_transcript += text
                         position += 1
                         speaker_id = event.get("speaker_id")
-                        await add_transcript_segment(
+                        added = await add_transcript_segment(
                             meeting_id,
+                            user.id,
                             speaker_id=speaker_id,
                             text=text,
                             start_s=float(event.get("start", 0)),
                             end_s=float(event.get("end", 0)),
                             position=position,
                         )
-                        await set_meeting_transcript(meeting_id, live_transcript)
+                        if not added:
+                            await websocket.close(code=4404)
+                            return
+                        updated = await set_meeting_transcript(meeting_id, user.id, live_transcript)
+                        if updated is None:
+                            await websocket.close(code=4404)
+                            return
                         await websocket.send_json(
                             {"type": "transcript", "text": live_transcript, "speaker_id": speaker_id}
                         )
+                        if position % 3 == 0:
+                            last_hint = await _send_proactive_hint(websocket, meeting_id, user.id, last_hint)
                     elif kind == "transcription.done":
                         final_transcript = event.get("text") or live_transcript
-                        await set_meeting_transcript(meeting_id, final_transcript)
+                        updated = await set_meeting_transcript(meeting_id, user.id, final_transcript)
+                        if updated is None:
+                            await websocket.close(code=4404)
+                            return
                         await websocket.send_json({"type": "done", "text": final_transcript})
                         break
                     elif kind == "error":

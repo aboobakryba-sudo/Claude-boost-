@@ -1,31 +1,48 @@
 # Déploiement
 
-## Option gratuite recommandée : Render + Neon
+## Séparation frontend et API
 
-- **Render Free** héberge l’API FastAPI et le frontend avec leurs Dockerfiles existants. Les WebSockets sont supportés. Une instance gratuite se met en veille après 15 minutes sans trafic, y compris les messages WebSocket existants, puis se réveille au prochain appel.
-- **Neon Free** fournit Postgres gratuit : 1 Go de stockage et 100 CU-heures par projet, sans carte bancaire.
-- Le stockage audio est dans Postgres, donc il survit aux redémarrages de l’instance Render.
+Deux services web distincts sont attendus :
 
-### Configuration
+- **API FastAPI** avec `deploy/docker/Dockerfile.api`, target `production`, port `3000`.
+- **Frontend TanStack Start** avec `deploy/docker/Dockerfile.web`, target `production`, port `3001`.
+- L’agent utilise `deploy/docker/Dockerfile.agent`, target `production`.
 
-1. Créer un projet Neon Free et copier son URL de connexion.
-2. Créer un service Render **web** pour l’API avec `deploy/docker/Dockerfile.api`.
-   - `DATABASE_URL` : URL Neon au format `postgresql+asyncpg://...`.
-   - `MISTRAL_API_KEY` : clé API Mistral valide.
-   - `TAVILY_CREDENTIALS_NAME` : laisser vide pour désactiver la recherche web, ou `tavily-shared` si le connecteur est configuré.
-   - `CORS_ORIGIN` : URL du service frontend.
-   - `APP_NAME=Meeting Coach`.
-3. Créer un second service Render **web** pour le frontend avec `deploy/docker/Dockerfile.web`.
-   - Variables de build `VITE_API_URL` : URL publique du service API.
-   - Variable de build `APP_NAME=Meeting Coach`.
-4. Le CMD de l’API ne lance pas les migrations : exécuter une fois `bash tools/db.sh migrate` avec `DATABASE_URL`, ou adapter la commande de démarrage du service pour lancer `python -m cli pre-start` avant Uvicorn.
+Les stages `production` sont les derniers stages de leurs Dockerfiles, donc un build Docker sans `--target` ne retombe plus sur un serveur de développement. `mistral.json` sélectionne explicitement ces targets.
 
-## Autres options
+### Variables et URL
 
-- **Vercel Free** pour le frontend seulement : les Functions Vercel ne sont pas un remplacement direct pour ce backend FastAPI avec WebSocket persistant.
-- **Oracle Cloud Always Free** : VM toujours active, mais compte et carte bancaire requis, avec administration de la VM.
-- **Mistral Apps managed** : nécessite PAYG ou Enterprise ; le plan Free actuelle a une limite de 0 application.
+Pour l’API :
 
-## Limite importante
+- `DATABASE_URL` : URL Postgres/Neon au format `postgresql+asyncpg://...`.
+- `CORS_ORIGIN` : origine du frontend, par exemple `https://meeting-coach-web.onrender.com`. Plusieurs origines peuvent être séparées par des virgules. Les cookies sont autorisés avec cette liste.
+- `MISTRAL_API_KEY` : nécessaire pour Voxtral et l’agent externe dans l’implémentation actuelle ; ne jamais la mettre dans le frontend. Le gateway d’authentification est un réglage distinct.
+- `TAVILY_CREDENTIALS_NAME` : vide pour désactiver la recherche web.
+- Le gateway d’authentification doit fournir le jeton d’appelant et permettre la résolution de `/v1/users/me`. Sans cette identité vérifiable, les routes de réunion refusent l’accès ; ne pas contourner ce refus avec un en-tête utilisateur forgeable.
 
-Le mode Free de Mistral ne comprend pas l’accès à l’API payante. Sans `MISTRAL_API_KEY` valide avec usage activé, la transcription Voxtral et l’agent de coaching ne peuvent pas fonctionner. Tavily reste optionnel, mais il ne supprime pas cette dépendance à l’API Mistral.
+Pour le frontend, au moment du build :
+
+- `VITE_API_URL=https://meeting-coach-api.onrender.com` : origine publique du service API, sans `/api` final obligatoire.
+- `APP_NAME=Meeting Coach`.
+
+Le client HTTP utilise cette origine avec `credentials: "include"`. Les URL audio et les URL WebSocket sont construites depuis la même origine ; HTTPS devient automatiquement `wss`. Une URL same-origin reste utilisable derrière un reverse proxy qui route `/api` vers l’API.
+
+## Migrations
+
+Le CMD de production de l’API ne lance pas les migrations. Exécuter une fois :
+
+```bash
+bash tools/db.sh migrate
+```
+
+avec `DATABASE_URL`, ou configurer la commande de pré-démarrage du service. La migration `meeting_coach_0002` ajoute `owner_id` et laisse les anciennes réunions sans propriétaire accessible à personne.
+
+## Option gratuite et limites
+
+Render Free peut héberger les deux services web et Neon Free Postgres, mais une instance Render Free se met en veille après 15 minutes d’inactivité et dispose de 512 Mo de RAM. Ces limites ne rendent pas la transcription locale ou la diarisation garantie. Aucun déploiement public n’est effectué par ce dépôt sans autorisation.
+
+Le mode Free de Mistral ne fournit pas nécessairement un accès API payant. Sans identifiants valides, la transcription Voxtral et le coaching externe restent bloqués ; Tavily reste optionnel.
+
+## Teams et Meet
+
+Le mode d’écoute Teams/Meet n’est pas activé. Voir [TEAMS_MEET.md](TEAMS_MEET.md) pour l’intégration officielle, le consentement individuel des participants, la révocation et les tests nécessaires.

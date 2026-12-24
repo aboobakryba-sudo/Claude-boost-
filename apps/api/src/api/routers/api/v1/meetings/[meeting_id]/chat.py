@@ -10,16 +10,19 @@ from api._meetings import (
     get_meeting_record,
     run_coach_agent,
 )
+from api.auth import CurrentUser
 
 router = APIRouter()
 
 
 @router.post("", response_model=ChatResponse)
-async def chat(meeting_id: Annotated[UUID, Path()], payload: ChatRequest) -> ChatResponse:
-    meeting = await get_meeting_record(meeting_id)
+async def chat(meeting_id: Annotated[UUID, Path()], payload: ChatRequest, user: CurrentUser) -> ChatResponse:
+    meeting = await get_meeting_record(meeting_id, user.id)
     if meeting is None:
         raise HTTPException(status_code=404, detail="Meeting not found")
-    await add_chat_record(meeting_id, "user", payload.message)
+    saved = await add_chat_record(meeting_id, user.id, "user", payload.message)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Meeting not found")
     prompt = (
         "Tu es le coach de la réunion. Réponds en français, de façon concise et actionnable.\n"
         f"Titre de la réunion : {meeting.title}\n"
@@ -29,5 +32,7 @@ async def chat(meeting_id: Annotated[UUID, Path()], payload: ChatRequest) -> Cha
         "Si l'information est introuvable, dis-le clairement."
     )
     content = await run_coach_agent(prompt)
-    await add_chat_record(meeting_id, "assistant", content)
+    saved = await add_chat_record(meeting_id, user.id, "assistant", content)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Meeting not found")
     return ChatResponse(content=content)

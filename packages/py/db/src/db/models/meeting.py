@@ -13,6 +13,7 @@ class Meeting(SQLModel, table=True):
     __tablename__ = "meetings"
 
     id: UUID = Field(primary_key=True, default_factory=uuid4)
+    owner_id: str = Field(index=True, max_length=255)
     title: str = Field(max_length=200)
     status: str = Field(default="recording", max_length=20)
     transcript: str = Field(default="", sa_column=Column(Text, nullable=False))

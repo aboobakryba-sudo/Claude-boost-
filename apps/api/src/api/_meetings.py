@@ -7,7 +7,8 @@ from db.models.chat_message import ChatMessage
 from db.models.meeting import Meeting
 from db.models.transcript_segment import TranscriptSegment
 from pydantic import BaseModel, Field
-from sqlmodel import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col, select
 
 
 class MeetingCreate(BaseModel):
@@ -42,29 +43,38 @@ class MeetingResponse(BaseModel):
     ended_at: datetime | None = None
 
 
-async def create_meeting_record(title: str) -> Meeting:
+async def _owned_meeting(session: AsyncSession, meeting_id: UUID, owner_id: str) -> Meeting | None:
+    result = await session.execute(
+        select(Meeting).where(col(Meeting.id) == meeting_id, col(Meeting.owner_id) == owner_id)
+    )
+    return result.scalar_one_or_none()
+
+
+async def create_meeting_record(title: str, owner_id: str) -> Meeting:
     async with get_session_maker()() as session:
-        meeting = Meeting(title=title)
+        meeting = Meeting(title=title, owner_id=owner_id)
         session.add(meeting)
         await session.commit()
         await session.refresh(meeting)
         return meeting
 
 
-async def list_meeting_records() -> list[Meeting]:
+async def list_meeting_records(owner_id: str) -> list[Meeting]:
     async with get_session_maker()() as session:
-        result = await session.execute(select(Meeting).order_by(Meeting.created_at.desc()))
+        result = await session.execute(
+            select(Meeting).where(col(Meeting.owner_id) == owner_id).order_by(col(Meeting.created_at).desc())
+        )
         return list(result.scalars().all())
 
 
-async def get_meeting_record(meeting_id: UUID) -> Meeting | None:
+async def get_meeting_record(meeting_id: UUID, owner_id: str) -> Meeting | None:
     async with get_session_maker()() as session:
-        return await session.get(Meeting, meeting_id)
+        return await _owned_meeting(session, meeting_id, owner_id)
 
 
-async def set_meeting_transcript(meeting_id: UUID, transcript: str) -> Meeting | None:
+async def set_meeting_transcript(meeting_id: UUID, owner_id: str, transcript: str) -> Meeting | None:
     async with get_session_maker()() as session:
-        meeting = await session.get(Meeting, meeting_id)
+        meeting = await _owned_meeting(session, meeting_id, owner_id)
         if meeting is None:
             return None
         meeting.transcript = transcript
@@ -76,14 +86,17 @@ async def set_meeting_transcript(meeting_id: UUID, transcript: str) -> Meeting |
 
 async def add_transcript_segment(
     meeting_id: UUID,
+    owner_id: str,
     *,
     speaker_id: str | None,
     text: str,
     start_s: float,
     end_s: float,
     position: int,
-) -> None:
+) -> bool:
     async with get_session_maker()() as session:
+        if await _owned_meeting(session, meeting_id, owner_id) is None:
+            return False
         session.add(
             TranscriptSegment(
                 meeting_id=meeting_id,
@@ -95,11 +108,26 @@ async def add_transcript_segment(
             )
         )
         await session.commit()
+        return True
 
 
-async def save_meeting_audio(meeting_id: UUID, data: bytes, content_type: str) -> Meeting | None:
+async def list_transcript_segments(meeting_id: UUID, owner_id: str, *, limit: int = 8) -> list[TranscriptSegment]:
     async with get_session_maker()() as session:
-        meeting = await session.get(Meeting, meeting_id)
+        result = await session.execute(
+            select(TranscriptSegment)
+            .join(Meeting, col(TranscriptSegment.meeting_id) == col(Meeting.id))
+            .where(col(TranscriptSegment.meeting_id) == meeting_id, col(Meeting.owner_id) == owner_id)
+            .order_by(col(TranscriptSegment.position).desc())
+            .limit(limit)
+        )
+        return list(reversed(result.scalars().all()))
+
+
+async def save_meeting_audio(
+    meeting_id: UUID, owner_id: str, data: bytes, content_type: str
+) -> Meeting | None:
+    async with get_session_maker()() as session:
+        meeting = await _owned_meeting(session, meeting_id, owner_id)
         if meeting is None:
             return None
         meeting.audio_data = data
@@ -110,8 +138,10 @@ async def save_meeting_audio(meeting_id: UUID, data: bytes, content_type: str) -
         return meeting
 
 
-async def add_chat_record(meeting_id: UUID, role: str, content: str) -> ChatMessage:
+async def add_chat_record(meeting_id: UUID, owner_id: str, role: str, content: str) -> ChatMessage | None:
     async with get_session_maker()() as session:
+        if await _owned_meeting(session, meeting_id, owner_id) is None:
+            return None
         message = ChatMessage(meeting_id=meeting_id, role=role, content=content)
         session.add(message)
         await session.commit()
@@ -121,12 +151,13 @@ async def add_chat_record(meeting_id: UUID, role: str, content: str) -> ChatMess
 
 async def finalize_meeting_record(
     meeting_id: UUID,
+    owner_id: str,
     *,
     summary: str,
     action_items: list[str],
 ) -> Meeting | None:
     async with get_session_maker()() as session:
-        meeting = await session.get(Meeting, meeting_id)
+        meeting = await _owned_meeting(session, meeting_id, owner_id)
         if meeting is None:
             return None
         meeting.status = "ended"
@@ -139,10 +170,15 @@ async def finalize_meeting_record(
         return meeting
 
 
-async def meeting_to_response(meeting: Meeting) -> MeetingResponse:
+async def meeting_to_response(meeting: Meeting, owner_id: str) -> MeetingResponse:
+    if meeting.owner_id != owner_id:
+        raise PermissionError("Meeting owner mismatch")
     async with get_session_maker()() as session:
         result = await session.execute(
-            select(ChatMessage).where(ChatMessage.meeting_id == meeting.id).order_by(ChatMessage.created_at)
+            select(ChatMessage)
+            .join(Meeting, col(ChatMessage.meeting_id) == col(Meeting.id))
+            .where(col(ChatMessage.meeting_id) == meeting.id, col(Meeting.owner_id) == owner_id)
+            .order_by(col(ChatMessage.created_at))
         )
         messages = result.scalars().all()
     return MeetingResponse(
@@ -166,6 +202,8 @@ async def run_coach_agent(prompt: str) -> str:
     from agent.main import agent
 
     result = await agent.run(prompt)
+    if result.text is None:
+        raise RuntimeError("Coach returned no content")
     return result.text
 
 

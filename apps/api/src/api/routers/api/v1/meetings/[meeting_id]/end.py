@@ -11,13 +11,14 @@ from api._meetings import (
     parse_coach_summary,
     run_coach_agent,
 )
+from api.auth import CurrentUser
 
 router = APIRouter()
 
 
 @router.post("", response_model=MeetingResponse)
-async def end_meeting(meeting_id: Annotated[UUID, Path()]) -> MeetingResponse:
-    meeting = await get_meeting_record(meeting_id)
+async def end_meeting(meeting_id: Annotated[UUID, Path()], user: CurrentUser) -> MeetingResponse:
+    meeting = await get_meeting_record(meeting_id, user.id)
     if meeting is None:
         raise HTTPException(status_code=404, detail="Meeting not found")
     prompt = (
@@ -29,7 +30,7 @@ async def end_meeting(meeting_id: Annotated[UUID, Path()]) -> MeetingResponse:
     )
     raw = await run_coach_agent(prompt)
     summary, action_items = parse_coach_summary(raw)
-    finalized = await finalize_meeting_record(meeting_id, summary=summary, action_items=action_items)
+    finalized = await finalize_meeting_record(meeting_id, user.id, summary=summary, action_items=action_items)
     if finalized is None:
         raise HTTPException(status_code=404, detail="Meeting not found")
-    return await meeting_to_response(finalized)
+    return await meeting_to_response(finalized, user.id)

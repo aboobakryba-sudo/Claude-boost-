@@ -7,7 +7,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import type { RouteComponent } from "@tanstack/react-router";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 import { NotFound } from "./not-found";
@@ -122,5 +122,10 @@ describe("the root screens", () => {
     cleanup();
     renderRoot(home(), source, { locale: "fr" });
     await screen.findByRole("heading", { name: "Meeting Coach" });
+    const consent = await screen.findByRole("checkbox", { name: /J’ai informé les participants/ });
+    const start = screen.getByRole("button", { name: "Démarrer l’enregistrement" });
+    expect(start).toHaveProperty("disabled", true);
+    fireEvent.click(consent);
+    expect(start).toHaveProperty("disabled", false);
   });
 });

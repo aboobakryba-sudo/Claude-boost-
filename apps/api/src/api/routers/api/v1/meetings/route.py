@@ -7,17 +7,18 @@ from api._meetings import (
     list_meeting_records,
     meeting_to_response,
 )
+from api.auth import CurrentUser
 
 router = APIRouter()
 
 
 @router.post("", response_model=MeetingResponse, status_code=201)
-async def create_meeting(payload: MeetingCreate) -> MeetingResponse:
-    meeting = await create_meeting_record(payload.title)
-    return await meeting_to_response(meeting)
+async def create_meeting(payload: MeetingCreate, user: CurrentUser) -> MeetingResponse:
+    meeting = await create_meeting_record(payload.title, user.id)
+    return await meeting_to_response(meeting, user.id)
 
 
 @router.get("", response_model=list[MeetingResponse])
-async def list_meetings() -> list[MeetingResponse]:
-    meetings = await list_meeting_records()
-    return [await meeting_to_response(meeting) for meeting in meetings]
+async def list_meetings(user: CurrentUser) -> list[MeetingResponse]:
+    meetings = await list_meeting_records(user.id)
+    return [await meeting_to_response(meeting, user.id) for meeting in meetings]

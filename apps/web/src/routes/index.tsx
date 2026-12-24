@@ -11,6 +11,7 @@ import {
 } from "@/api/generated";
 import type { MeetingResponse } from "@/api/generated";
 import { unwrap } from "@/api/unwrap";
+import { meetingAudioUrl, webSocketUrl } from "@/api/urls";
 
 type Capture = {
   stop: () => Promise<Blob>;
@@ -21,8 +22,10 @@ const MeetingCoachPage = () => {
   const [current, setCurrent] = useState<MeetingResponse | null>(null);
   const [title, setTitle] = useState("Réunion");
   const [transcript, setTranscript] = useState("");
+  const [proactive, setProactive] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [recording, setRecording] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const captureRef = useRef<Capture | null>(null);
@@ -40,6 +43,7 @@ const MeetingCoachPage = () => {
       );
       setCurrent(meeting);
       setTranscript(meeting.transcript);
+      setProactive([]);
       setError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Ouverture impossible");
@@ -51,8 +55,9 @@ const MeetingCoachPage = () => {
     const audioContext = new AudioContext({ sampleRate: 16000 });
     const source = audioContext.createMediaStreamSource(stream);
     const processor = audioContext.createScriptProcessor(4096, 1, 1);
-    const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-    const socket = new WebSocket(`${protocol}://${window.location.host}/api/v1/meetings/${meetingId}/transcription`);
+    const socket = new WebSocket(
+      webSocketUrl(`/api/v1/meetings/${encodeURIComponent(meetingId)}/transcription`),
+    );
     const chunks: Blob[] = [];
     const recorder = new MediaRecorder(stream);
 
@@ -60,6 +65,8 @@ const MeetingCoachPage = () => {
       const data = JSON.parse(String(event.data)) as { type: string; text?: string; message?: string };
       if (data.type === "transcript" || data.type === "done") {
         setTranscript(data.text ?? "");
+      } else if (data.type === "coach" && data.message) {
+        setProactive((current) => [...current, data.message ?? ""]);
       } else if (data.type === "error") {
         setError(data.message ?? "Transcription impossible");
       }
@@ -105,12 +112,16 @@ const MeetingCoachPage = () => {
 
   const startMeeting = async (event: FormEvent) => {
     event.preventDefault();
+    if (!consent) {
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const meeting = await unwrap(postApiV1Meetings({ body: { title }, throwOnError: true }));
       setCurrent(meeting);
       setTranscript("");
+      setProactive([]);
       await startCapture(meeting.id);
       setRecording(true);
       const refreshed = await unwrap(getApiV1Meetings({ throwOnError: true }));
@@ -133,10 +144,11 @@ const MeetingCoachPage = () => {
       captureRef.current = null;
       if (capture) {
         const audio = await capture.stop();
-        const response = await fetch(`/api/v1/meetings/${current.id}/audio`, {
+        const response = await fetch(meetingAudioUrl(current.id), {
           method: "POST",
           headers: { "Content-Type": audio.type || "audio/webm" },
           body: audio,
+          credentials: "include",
         });
         if (!response.ok) {
           throw new Error("Envoi de l’audio impossible");
@@ -189,6 +201,9 @@ const MeetingCoachPage = () => {
       <header>
         <h1 className="text-3xl font-semibold">Meeting Coach</h1>
         <p className="text-sm text-gray-600">Transcription live, coaching et compte rendu de réunion.</p>
+        <p className="mt-2 text-sm text-gray-500">
+          Teams/Meet : mode d’écoute planifié, non activé. Chaque participant doit consentir individuellement.
+        </p>
       </header>
 
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
@@ -205,7 +220,20 @@ const MeetingCoachPage = () => {
               onChange={(event) => setTitle(event.target.value)}
               className="rounded border p-2"
             />
-            <button type="submit" disabled={busy} className="rounded bg-black px-3 py-2 text-white disabled:opacity-50">
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(event) => setConsent(event.target.checked)}
+                className="mt-1"
+              />
+              <span>J’ai informé les participants et obtenu leur accord pour cet enregistrement.</span>
+            </label>
+            <button
+              type="submit"
+              disabled={busy || !consent}
+              className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
+            >
               {busy ? "Chargement…" : "Démarrer l’enregistrement"}
             </button>
           </form>
@@ -248,7 +276,7 @@ const MeetingCoachPage = () => {
               </div>
 
               {current.audio_available ? (
-                <a href={`/api/v1/meetings/${current.id}/audio`} download className="text-sm text-blue-700 underline">
+                <a href={meetingAudioUrl(current.id)} download className="text-sm text-blue-700 underline">
                   Télécharger l’enregistrement audio
                 </a>
               ) : null}
@@ -262,6 +290,16 @@ const MeetingCoachPage = () => {
 
               <div>
                 <h3 className="mb-1 text-sm font-medium">Coach</h3>
+                {proactive.length > 0 ? (
+                  <div className="mb-2 flex flex-col gap-2 rounded bg-blue-50 p-3" aria-live="polite">
+                    {proactive.map((hint, index) => (
+                      <p key={`${index}-${hint}`} className="text-sm text-blue-900">
+                        <span className="font-medium">Coach proactif : </span>
+                        {hint}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
                 <div className="flex max-h-56 flex-col gap-2 overflow-auto rounded border p-3">
                   {(current.messages ?? []).map((entry) => (
                     <p key={entry.id} className="text-sm">

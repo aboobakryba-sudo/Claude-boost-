@@ -15,7 +15,7 @@ const SAME_ORIGIN_PATH = /^\/(?!\/)/u;
 
 const isAbsoluteUrl = (value: string): boolean => {
   try {
-    return Boolean(new URL(value).protocol);
+    return ["http:", "https:"].includes(new URL(value).protocol);
   } catch {
     return false;
   }
